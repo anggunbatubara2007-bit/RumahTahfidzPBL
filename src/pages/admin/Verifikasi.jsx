@@ -1,20 +1,19 @@
+
 import { useEffect, useMemo, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import {
-    Alert, Avatar, Box, Button, Card, Chip, Dialog, DialogActions, DialogContent,
-    DialogTitle, MenuItem, Pagination, Snackbar, Tab, Tabs, TextField, Typography,
+    Alert, Avatar, Box, Button, Card, Chip, CircularProgress,
+    Dialog, DialogActions, DialogContent, DialogTitle, MenuItem,
+    Pagination, Snackbar, Tab, Tabs, TextField, Typography,
 } from '@mui/material';
 import Visibility from '@mui/icons-material/Visibility';
 import InsertDriveFileOutlined from '@mui/icons-material/InsertDriveFileOutlined';
 import { palette } from '../../theme/theme';
 
-// TODO: ganti penyimpanan localStorage ini dengan API backend.
-// Bukti transfer diunggah santri (FR-15) dan diverifikasi admin (FR-06). Nanti halaman santri menambahkan data ke
-// 'buktiTransfer' dan mengubah status tagihannya menjadi "Menunggu verifikasi".
-const KUNCI = 'buktiTransfer';
-const KUNCI_TAGIHAN = 'dataTagihanSpp'; // dikelola di halaman Data SPP
+const API_URL = 'http://localhost:5000/api/spp';
 
 const PER_PAGE = 5;
+
 const NAMA_BULAN = [
     'Januari', 'Februari', 'Maret', 'April', 'Mei', 'Juni',
     'Juli', 'Agustus', 'September', 'Oktober', 'November', 'Desember',
@@ -22,131 +21,225 @@ const NAMA_BULAN = [
 
 const STATUS_TAB = ['Menunggu', 'Disetujui', 'Ditolak'];
 
-// tagihanId menghubungkan bukti ke tagihan di Data SPP. Data contoh nomor 1-5
-// memakai nama yang sama dengan dashboard admin dan belum terhubung ke tagihan.
-const BUKTI_AWAL = [
-    { id: 1, tagihanId: null, nama: 'Ahmad Fauzan', bulan: '2026-09', jumlah: 350000, jatuhTempo: '2026-09-20', namaFile: 'bukti-transfer.jpg', tanggalUnggah: '2026-09-18', status: 'Menunggu' },
-    { id: 2, tagihanId: null, nama: 'Mhd. Iqbal', bulan: '2026-08', jumlah: 350000, jatuhTempo: '2026-08-20', namaFile: 'bukti-transfer.jpg', tanggalUnggah: '2026-09-02', status: 'Menunggu' },
-    { id: 3, tagihanId: null, nama: 'Miftahul Jannah', bulan: '2026-09', jumlah: 350000, jatuhTempo: '2026-09-20', namaFile: 'bukti-transfer.jpg', tanggalUnggah: '2026-09-15', status: 'Menunggu' },
-    { id: 4, tagihanId: null, nama: 'Rizki Hanafi', bulan: '2026-08', jumlah: 350000, jatuhTempo: '2026-08-20', namaFile: 'bukti-transfer.jpg', tanggalUnggah: '2026-09-05', status: 'Menunggu' },
-    { id: 5, tagihanId: null, nama: 'Citra Anggun', bulan: '2026-10', jumlah: 350000, jatuhTempo: '2026-10-20', namaFile: 'bukti-spp-oktober.png', tanggalUnggah: '2026-10-09', status: 'Menunggu' },
-    { id: 6, tagihanId: 's5', nama: 'Fauzan Ahmad', bulan: '2026-10', jumlah: 350000, jatuhTempo: '2026-10-20', namaFile: 'transfer-bank.jpg', tanggalUnggah: '2026-10-12', status: 'Menunggu' },
-    { id: 7, tagihanId: 's3', nama: 'Tesa Damayanti', bulan: '2026-10', jumlah: 350000, jatuhTempo: '2026-10-20', namaFile: 'bukti-transfer.jpg', tanggalUnggah: '2026-10-04', status: 'Disetujui', diprosesPada: '2026-10-06' },
-];
+const labelBulan = (ym = '') => {
+    if (!ym || !ym.includes('-')) return '-';
 
-// ---------- Fungsi bantu ----------
-const muat = () => {
-    try {
-        const saved = JSON.parse(localStorage.getItem(KUNCI));
-        if (Array.isArray(saved)) return saved;
-    } catch {
-        /* data rusak: pakai data awal */
-    }
-    return BUKTI_AWAL;
-};
-
-// Setelah diproses, status tagihan di Data SPP ikut diperbarui
-const perbaruiTagihan = (tagihanId, perubahan) => {
-    if (!tagihanId) return;
-    try {
-        const saved = JSON.parse(localStorage.getItem(KUNCI_TAGIHAN));
-        if (!Array.isArray(saved)) return;
-        localStorage.setItem(
-            KUNCI_TAGIHAN,
-            JSON.stringify(saved.map((t) => (t.id === tagihanId ? { ...t, ...perubahan } : t)))
-        );
-    } catch {
-        /* abaikan */
-    }
-};
-
-const dua = (n) => String(n).padStart(2, '0');
-const hariIniIso = () => {
-    const d = new Date();
-    return `${d.getFullYear()}-${dua(d.getMonth() + 1)}-${dua(d.getDate())}`;
-};
-
-const labelBulan = (ym) => {
     const [y, m] = ym.split('-').map(Number);
-    return `${NAMA_BULAN[m - 1]} ${y}`;
+    return `${NAMA_BULAN[m - 1] || ''} ${y}`;
 };
 
-const formatTanggal = (iso) =>
-    new Date(`${iso}T00:00:00`).toLocaleDateString('id-ID', {
-        day: 'numeric', month: 'long', year: 'numeric',
+const dateOnly = (value) => {
+    if (!value) return '';
+    return String(value).slice(0, 10);
+};
+
+const formatTanggal = (value) => {
+    const tanggal = dateOnly(value);
+
+    if (!tanggal) return '-';
+
+    const date = new Date(`${tanggal}T00:00:00`);
+
+    if (Number.isNaN(date.getTime())) return '-';
+
+    return date.toLocaleDateString('id-ID', {
+        day: 'numeric',
+        month: 'long',
+        year: 'numeric',
     });
+};
 
 const rupiah = (n) =>
     new Intl.NumberFormat('id-ID', {
-        style: 'currency', currency: 'IDR', maximumFractionDigits: 0,
-    }).format(n);
+        style: 'currency',
+        currency: 'IDR',
+        maximumFractionDigits: 0,
+    }).format(Number(n) || 0);
 
 const inisial = (nama = '') =>
-    nama.split(' ').filter(Boolean).slice(0, 2).map((w) => w[0]).join('').toUpperCase();
+    nama
+        .split(' ')
+        .filter(Boolean)
+        .slice(0, 2)
+        .map((w) => w[0])
+        .join('')
+        .toUpperCase();
 
-const terlambat = (b) => b.tanggalUnggah > b.jatuhTempo;
+const terlambat = (b) => {
+    const unggah = dateOnly(b.tanggalUnggah);
+    const tempo = dateOnly(b.jatuhTempo);
 
-// Dibuka dari tautan ?id=... (dashboard, Data SPP): cocok dengan id bukti atau id tagihan
-const cocok = (b, id) => id != null && (String(b.id) === id || b.tagihanId === id);
+    return Boolean(unggah && tempo && unggah > tempo);
+};
+
+const cocok = (b, id) =>
+    id != null &&
+    (String(b.id) === String(id) ||
+        String(b.tagihanId) === String(id));
+
+const ambilToken = () => localStorage.getItem('token');
+
+async function bacaRespons(response) {
+    const data = await response.json().catch(() => ({}));
+
+    if (!response.ok) {
+        throw new Error(
+            data.message ||
+            `Terjadi kesalahan pada server (${response.status}).`
+        );
+    }
+
+    return data;
+}
 
 function ChipStatus({ b }) {
     if (b.status === 'Disetujui') {
-        return <Chip label="Disetujui" size="small" color="success" sx={{ fontWeight: 600, minWidth: 96 }} />;
+        return (
+            <Chip
+                label="Disetujui"
+                size="small"
+                color="success"
+                sx={{ fontWeight: 600, minWidth: 96 }}
+            />
+        );
     }
+
     if (b.status === 'Ditolak') {
-        return <Chip label="Ditolak" size="small" color="error" variant="outlined" sx={{ fontWeight: 600, minWidth: 96 }} />;
+        return (
+            <Chip
+                label="Ditolak"
+                size="small"
+                color="error"
+                variant="outlined"
+                sx={{ fontWeight: 600, minWidth: 96 }}
+            />
+        );
     }
+
     return terlambat(b) ? (
-        <Chip label="Terlambat" size="small" color="error" sx={{ fontWeight: 600, minWidth: 96 }} />
+        <Chip
+            label="Terlambat"
+            size="small"
+            color="error"
+            sx={{ fontWeight: 600, minWidth: 96 }}
+        />
     ) : (
-        <Chip label="Menunggu" size="small" color="warning" sx={{ fontWeight: 600, minWidth: 96 }} />
+        <Chip
+            label="Menunggu"
+            size="small"
+            color="warning"
+            sx={{ fontWeight: 600, minWidth: 96 }}
+        />
     );
 }
 
 export default function Verifikasi() {
     const [searchParams] = useSearchParams();
 
-    const [bukti, setBukti] = useState(muat);
-    const [idBuka, setIdBuka] = useState(() => searchParams.get('id'));
-    const [tab, setTab] = useState(() => {
-        const awal = muat().find((b) => cocok(b, searchParams.get('id')));
-        return awal ? awal.status : 'Menunggu';
-    });
+    const [bukti, setBukti] = useState([]);
+    const [loading, setLoading] = useState(true);
+    const [memproses, setMemproses] = useState(false);
+
+    const [idBuka, setIdBuka] = useState(
+        () => searchParams.get('id')
+    );
+
+    const [tab, setTab] = useState('Menunggu');
     const [filterBulan, setFilterBulan] = useState('all');
     const [halaman, setHalaman] = useState(1);
 
     const [tolak, setTolak] = useState(false);
     const [alasan, setAlasan] = useState('');
     const [errorAlasan, setErrorAlasan] = useState('');
-    const [notif, setNotif] = useState('');
 
-    useEffect(() => {
-        try {
-            localStorage.setItem(KUNCI, JSON.stringify(bukti));
-        } catch {
-            /* penyimpanan penuh atau diblokir: abaikan */
-        }
-    }, [bukti]);
+    const [notif, setNotif] = useState({
+        text: '',
+        severity: 'success',
+    });
 
     const detail = bukti.find((b) => cocok(b, idBuka)) ?? null;
 
-    // ---------- Daftar ----------
-    const menunggu = bukti.filter((b) => b.status === 'Menunggu').length;
+    // Mengambil daftar pembayaran dari backend.
+    const muatData = async (tampilkanLoading = true) => {
+        if (tampilkanLoading) setLoading(true);
+
+        try {
+            const token = ambilToken();
+
+            if (!token) {
+                throw new Error(
+                    'Sesi login tidak ditemukan. Silakan login kembali.'
+                );
+            }
+
+            const response = await fetch(`${API_URL}/verifikasi`, {
+                method: 'GET',
+                headers: {
+                    Authorization: `Bearer ${token}`,
+                },
+            });
+
+            const hasil = await bacaRespons(response);
+
+            setBukti(Array.isArray(hasil.data) ? hasil.data : []);
+        } catch (error) {
+            setNotif({
+                text: error.message,
+                severity: 'error',
+            });
+        } finally {
+            if (tampilkanLoading) setLoading(false);
+        }
+    };
+
+    useEffect(() => {
+        muatData();
+    }, []);
+
+    // Jika halaman dibuka melalui tautan ?id=..., pilih tab
+    // sesuai status pembayaran yang ditemukan.
+    useEffect(() => {
+        if (!idBuka || !bukti.length) return;
+
+        const item = bukti.find((b) => cocok(b, idBuka));
+
+        if (item) {
+            setTab(item.status);
+        }
+    }, [bukti, idBuka]);
+
+    const menunggu = bukti.filter(
+        (b) => b.status === 'Menunggu'
+    ).length;
 
     const opsiBulan = useMemo(
-        () => [...new Set(bukti.map((b) => b.bulan))].sort().reverse(),
+        () =>
+            [...new Set(bukti.map((b) => b.bulan))]
+                .filter(Boolean)
+                .sort()
+                .reverse(),
         [bukti]
     );
 
     const dalamBulan = useMemo(
-        () => bukti.filter((b) => filterBulan === 'all' || b.bulan === filterBulan),
+        () =>
+            bukti.filter(
+                (b) =>
+                    filterBulan === 'all' ||
+                    b.bulan === filterBulan
+            ),
         [bukti, filterBulan]
     );
 
     const hitung = useMemo(
         () =>
             STATUS_TAB.reduce(
-                (acc, s) => ({ ...acc, [s]: dalamBulan.filter((b) => b.status === s).length }),
+                (acc, status) => ({
+                    ...acc,
+                    [status]: dalamBulan.filter(
+                        (b) => b.status === status
+                    ).length,
+                }),
                 {}
             ),
         [dalamBulan]
@@ -156,19 +249,29 @@ export default function Verifikasi() {
         () =>
             dalamBulan
                 .filter((b) => b.status === tab)
-                .sort((a, b) =>
-                    tab === 'Menunggu'
-                        ? a.tanggalUnggah.localeCompare(b.tanggalUnggah) // terlama dulu
-                        : b.tanggalUnggah.localeCompare(a.tanggalUnggah)
-                ),
+                .sort((a, b) => {
+                    const tanggalA = dateOnly(a.tanggalUnggah);
+                    const tanggalB = dateOnly(b.tanggalUnggah);
+
+                    return tab === 'Menunggu'
+                        ? tanggalA.localeCompare(tanggalB)
+                        : tanggalB.localeCompare(tanggalA);
+                }),
         [dalamBulan, tab]
     );
 
-    const totalHalaman = Math.max(1, Math.ceil(daftar.length / PER_PAGE));
-    const halamanAman = Math.min(halaman, totalHalaman);
-    const tampil = daftar.slice((halamanAman - 1) * PER_PAGE, halamanAman * PER_PAGE);
+    const totalHalaman = Math.max(
+        1,
+        Math.ceil(daftar.length / PER_PAGE)
+    );
 
-    // ---------- Detail & proses ----------
+    const halamanAman = Math.min(halaman, totalHalaman);
+
+    const tampil = daftar.slice(
+        (halamanAman - 1) * PER_PAGE,
+        halamanAman * PER_PAGE
+    );
+
     const bukaDetail = (b) => {
         setTolak(false);
         setAlasan('');
@@ -177,54 +280,104 @@ export default function Verifikasi() {
     };
 
     const tutupDetail = () => {
+        if (memproses) return;
+
         setIdBuka(null);
         setTolak(false);
         setAlasan('');
         setErrorAlasan('');
     };
 
-    const setujui = () => {
-        const b = detail;
-        setBukti((prev) =>
-            prev.map((x) =>
-                x.id === b.id ? { ...x, status: 'Disetujui', diprosesPada: hariIniIso(), alasanTolak: '' } : x
-            )
-        );
-        perbaruiTagihan(b.tagihanId, { status: 'Sudah bayar' });
-        setNotif(`Pembayaran ${b.nama} (${labelBulan(b.bulan)}) disetujui.`);
-        tutupDetail();
-    };
+    // Memproses persetujuan atau penolakan melalui backend.
+    const prosesPembayaran = async (status) => {
+        if (!detail) return;
 
-    const tolakBukti = () => {
-        const teks = alasan.trim();
-        if (teks.length < 5) {
-            setErrorAlasan('Tuliskan alasan penolakan (minimal 5 karakter) agar santri tahu apa yang perlu diperbaiki.');
+        const teksAlasan = alasan.trim();
+
+        if (status === 'Ditolak' && teksAlasan.length < 5) {
+            setErrorAlasan(
+                'Tuliskan alasan penolakan minimal 5 karakter.'
+            );
             return;
         }
-        const b = detail;
-        setBukti((prev) =>
-            prev.map((x) =>
-                x.id === b.id ? { ...x, status: 'Ditolak', diprosesPada: hariIniIso(), alasanTolak: teks } : x
-            )
-        );
-        perbaruiTagihan(b.tagihanId, { status: 'Belum bayar', alasanTolak: teks });
-        setNotif(`Bukti transfer ${b.nama} (${labelBulan(b.bulan)}) ditolak.`);
-        tutupDetail();
+
+        try {
+            setMemproses(true);
+
+            const token = ambilToken();
+
+            if (!token) {
+                throw new Error(
+                    'Sesi login tidak ditemukan. Silakan login kembali.'
+                );
+            }
+
+            const response = await fetch(
+                `${API_URL}/pembayaran/${detail.id}/verifikasi`,
+                {
+                    method: 'PUT',
+                    headers: {
+                        'Content-Type': 'application/json',
+                        Authorization: `Bearer ${token}`,
+                    },
+                    body: JSON.stringify({
+                        status,
+                        alasan: status === 'Ditolak'
+                            ? teksAlasan
+                            : '',
+                    }),
+                }
+            );
+
+            const hasil = await bacaRespons(response);
+
+            setIdBuka(null);
+            setTolak(false);
+            setAlasan('');
+            setErrorAlasan('');
+
+            setNotif({
+                text: hasil.message ||
+                    'Status pembayaran berhasil diperbarui.',
+                severity: 'success',
+            });
+
+            await muatData(false);
+        } catch (error) {
+            setNotif({
+                text: error.message,
+                severity: 'error',
+            });
+        } finally {
+            setMemproses(false);
+        }
     };
 
     const kosong = {
-        Menunggu: 'Tidak ada bukti transfer yang menunggu verifikasi. Bukti yang diunggah santri akan muncul di sini.',
-        Disetujui: 'Belum ada pembayaran yang disetujui.',
-        Ditolak: 'Belum ada bukti transfer yang ditolak.',
+        Menunggu:
+            'Tidak ada bukti transfer yang menunggu verifikasi.',
+        Disetujui:
+            'Belum ada pembayaran yang disetujui.',
+        Ditolak:
+            'Belum ada bukti transfer yang ditolak.',
     };
+
+    const fileGambar = /\.(jpg|jpeg|png|webp)$/i.test(
+        detail?.namaFile || ''
+    );
+
+    const filePdf = /\.pdf$/i.test(detail?.namaFile || '');
 
     return (
         <Box sx={{ display: 'grid', gap: 3 }}>
-            {/* Ringkasan + filter bulan */}
+            {/* Ringkasan dan filter bulan */}
             <Box
                 sx={{
-                    display: 'flex', alignItems: 'center', justifyContent: 'space-between',
-                    flexWrap: 'wrap', gap: 2,
+                    display: 'flex',
+                    alignItems: 'center',
+                    justifyContent: 'space-between',
+                    flexWrap: 'wrap',
+                    gap: 2,
                 }}
             >
                 <Typography color="text.secondary">
@@ -240,11 +393,18 @@ export default function Verifikasi() {
                         setHalaman(1);
                     }}
                     sx={{ minWidth: 200, bgcolor: '#fff' }}
-                    slotProps={{ htmlInput: { 'aria-label': 'Filter bulan tagihan' } }}
+                    slotProps={{
+                        htmlInput: {
+                            'aria-label': 'Filter bulan tagihan',
+                        },
+                    }}
                 >
                     <MenuItem value="all">Semua Bulan</MenuItem>
+
                     {opsiBulan.map((b) => (
-                        <MenuItem key={b} value={b}>{labelBulan(b)}</MenuItem>
+                        <MenuItem key={b} value={b}>
+                            {labelBulan(b)}
+                        </MenuItem>
                     ))}
                 </TextField>
             </Box>
@@ -256,81 +416,172 @@ export default function Verifikasi() {
                     setTab(nilai);
                     setHalaman(1);
                 }}
-                sx={{ borderBottom: 1, borderColor: 'divider' }}
+                sx={{
+                    borderBottom: 1,
+                    borderColor: 'divider',
+                }}
             >
-                {STATUS_TAB.map((s) => (
-                    <Tab key={s} value={s} label={`${s} (${hitung[s]})`} sx={{ fontWeight: 700 }} />
+                {STATUS_TAB.map((status) => (
+                    <Tab
+                        key={status}
+                        value={status}
+                        label={`${status} (${hitung[status]})`}
+                        sx={{ fontWeight: 700 }}
+                    />
                 ))}
             </Tabs>
 
-            {/* Daftar bukti transfer */}
+            {/* Daftar pembayaran */}
             <Box sx={{ display: 'grid', gap: 2 }}>
-                {tampil.map((b) => (
-                    <Card
-                        key={b.id}
+                {loading ? (
+                    <Box
                         sx={{
-                            p: 2.5, borderRadius: 3, borderColor: palette.aquamarine,
-                            display: 'flex', alignItems: 'center', gap: 2.5, flexWrap: 'wrap',
+                            display: 'grid',
+                            placeItems: 'center',
+                            py: 6,
                         }}
                     >
-                        <Avatar
-                            sx={{
-                                width: 56, height: 56, fontWeight: 700,
-                                bgcolor: palette.frostedMint, color: palette.pineTeal,
-                                border: `1px solid ${palette.aquamarine}`,
-                            }}
+                        <CircularProgress
+                            sx={{ color: palette.pineTeal }}
+                        />
+                        <Typography
+                            color="text.secondary"
+                            sx={{ mt: 2 }}
                         >
-                            {inisial(b.nama)}
-                        </Avatar>
+                            Memuat data pembayaran...
+                        </Typography>
+                    </Box>
+                ) : (
+                    <>
+                        {tampil.map((b) => (
+                            <Card
+                                key={b.id}
+                                sx={{
+                                    p: 2.5,
+                                    borderRadius: 3,
+                                    borderColor: palette.aquamarine,
+                                    display: 'flex',
+                                    alignItems: 'center',
+                                    gap: 2.5,
+                                    flexWrap: 'wrap',
+                                }}
+                            >
+                                <Avatar
+                                    sx={{
+                                        width: 56,
+                                        height: 56,
+                                        fontWeight: 700,
+                                        bgcolor: palette.frostedMint,
+                                        color: palette.pineTeal,
+                                        border: `1px solid ${palette.aquamarine}`,
+                                    }}
+                                >
+                                    {inisial(b.nama)}
+                                </Avatar>
 
-                        <Box sx={{ flex: '1 1 200px', minWidth: 0 }}>
-                            <Typography sx={{ fontWeight: 700, fontSize: 18 }}>{b.nama}</Typography>
-                            <Typography variant="body2" color="text.secondary">
-                                SPP {labelBulan(b.bulan)} · {rupiah(b.jumlah)}
+                                <Box
+                                    sx={{
+                                        flex: '1 1 200px',
+                                        minWidth: 0,
+                                    }}
+                                >
+                                    <Typography
+                                        sx={{
+                                            fontWeight: 700,
+                                            fontSize: 18,
+                                        }}
+                                    >
+                                        {b.nama}
+                                    </Typography>
+
+                                    <Typography
+                                        variant="body2"
+                                        color="text.secondary"
+                                    >
+                                        SPP {labelBulan(b.bulan)} ·{' '}
+                                        {rupiah(b.jumlah)}
+                                    </Typography>
+
+                                    <Typography
+                                        variant="caption"
+                                        color="text.secondary"
+                                    >
+                                        Diunggah{' '}
+                                        {formatTanggal(b.tanggalUnggah)}
+                                    </Typography>
+                                </Box>
+
+                                <Box
+                                    sx={{
+                                        flex: '1 1 160px',
+                                        display: 'flex',
+                                        alignItems: 'center',
+                                        gap: 1,
+                                        color: 'text.secondary',
+                                        minWidth: 0,
+                                    }}
+                                >
+                                    <InsertDriveFileOutlined />
+                                    <Typography
+                                        variant="body2"
+                                        noWrap
+                                    >
+                                        {b.namaFile}
+                                    </Typography>
+                                </Box>
+
+                                <ChipStatus b={b} />
+
+                                <Button
+                                    variant="outlined"
+                                    startIcon={<Visibility />}
+                                    onClick={() => bukaDetail(b)}
+                                    sx={{
+                                        borderColor: palette.pineTeal,
+                                        color: palette.pineTeal,
+                                    }}
+                                >
+                                    Lihat bukti
+                                </Button>
+                            </Card>
+                        ))}
+
+                        {daftar.length === 0 && (
+                            <Typography
+                                color="text.secondary"
+                                sx={{
+                                    p: 4,
+                                    textAlign: 'center',
+                                }}
+                            >
+                                {filterBulan === 'all'
+                                    ? kosong[tab]
+                                    : `Tidak ada data ${tab.toLowerCase()} untuk ${labelBulan(filterBulan)}.`}
                             </Typography>
-                            <Typography variant="caption" color="text.secondary">
-                                Diunggah {formatTanggal(b.tanggalUnggah)}
-                            </Typography>
-                        </Box>
-
-                        <Box
-                            sx={{
-                                flex: '1 1 160px', display: 'flex', alignItems: 'center', gap: 1,
-                                color: 'text.secondary', minWidth: 0,
-                            }}
-                        >
-                            <InsertDriveFileOutlined />
-                            <Typography variant="body2" noWrap>{b.namaFile}</Typography>
-                        </Box>
-
-                        <ChipStatus b={b} />
-
-                        <Button
-                            variant="outlined"
-                            startIcon={<Visibility />}
-                            onClick={() => bukaDetail(b)}
-                            sx={{ borderColor: palette.pineTeal, color: palette.pineTeal }}
-                        >
-                            Lihat bukti
-                        </Button>
-                    </Card>
-                ))}
-
-                {daftar.length === 0 && (
-                    <Typography color="text.secondary" sx={{ p: 4, textAlign: 'center' }}>
-                        {filterBulan === 'all'
-                            ? kosong[tab]
-                            : `Tidak ada data ${tab.toLowerCase()} untuk ${labelBulan(filterBulan)}.`}
-                    </Typography>
+                        )}
+                    </>
                 )}
             </Box>
 
-            {/* Halaman */}
-            {daftar.length > 0 && (
-                <Box sx={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: 1 }}>
-                    <Typography variant="body2" color="text.secondary">
-                        Menampilkan {(halamanAman - 1) * PER_PAGE + 1}-
-                        {(halamanAman - 1) * PER_PAGE + tampil.length} dari {daftar.length} bukti
+            {/* Pagination */}
+            {!loading && daftar.length > 0 && (
+                <Box
+                    sx={{
+                        display: 'flex',
+                        alignItems: 'center',
+                        justifyContent: 'space-between',
+                        flexWrap: 'wrap',
+                        gap: 1,
+                    }}
+                >
+                    <Typography
+                        variant="body2"
+                        color="text.secondary"
+                    >
+                        Menampilkan{' '}
+                        {(halamanAman - 1) * PER_PAGE + 1}-
+                        {(halamanAman - 1) * PER_PAGE + tampil.length}{' '}
+                        dari {daftar.length} bukti
                     </Typography>
 
                     <Pagination
@@ -356,74 +607,163 @@ export default function Verifikasi() {
             )}
 
             {/* Dialog detail bukti */}
-            <Dialog open={Boolean(detail)} onClose={tutupDetail} fullWidth maxWidth="sm">
+            <Dialog
+                open={Boolean(detail)}
+                onClose={tutupDetail}
+                fullWidth
+                maxWidth="sm"
+            >
                 {detail && (
                     <>
                         <DialogTitle sx={{ fontWeight: 700 }}>
                             Bukti transfer {detail.nama}
                         </DialogTitle>
 
-                        <DialogContent dividers sx={{ display: 'grid', gap: 2 }}>
-                            {/* Pratinjau bukti */}
+                        <DialogContent
+                            dividers
+                            sx={{ display: 'grid', gap: 2 }}
+                        >
+                            {/* Pratinjau berkas */}
                             <Box
                                 sx={{
-                                    minHeight: 200, borderRadius: 2, bgcolor: palette.honeydew,
-                                    border: `1px dashed ${palette.aquamarine}`, display: 'grid',
-                                    placeItems: 'center', p: 2, textAlign: 'center',
+                                    minHeight: 200,
+                                    borderRadius: 2,
+                                    bgcolor: palette.honeydew,
+                                    border: `1px dashed ${palette.aquamarine}`,
+                                    display: 'grid',
+                                    placeItems: 'center',
+                                    p: 2,
+                                    textAlign: 'center',
                                 }}
                             >
-                                {detail.dataUrl && detail.dataUrl.startsWith('data:image') ? (
+                                {detail.urlBukti && fileGambar ? (
                                     <Box
                                         component="img"
-                                        src={detail.dataUrl}
+                                        src={detail.urlBukti}
                                         alt={`Bukti transfer ${detail.nama}`}
-                                        sx={{ maxWidth: '100%', maxHeight: 320, display: 'block' }}
+                                        sx={{
+                                            maxWidth: '100%',
+                                            maxHeight: 360,
+                                            display: 'block',
+                                            borderRadius: 1,
+                                        }}
                                     />
+                                ) : detail.urlBukti && filePdf ? (
+                                    <Box>
+                                        <InsertDriveFileOutlined
+                                            sx={{
+                                                fontSize: 48,
+                                                color: palette.turfGreen,
+                                            }}
+                                        />
+
+                                        <Typography
+                                            sx={{ fontWeight: 600 }}
+                                        >
+                                            {detail.namaFile}
+                                        </Typography>
+
+                                        <Button
+                                            component="a"
+                                            href={detail.urlBukti}
+                                            target="_blank"
+                                            rel="noopener noreferrer"
+                                            sx={{
+                                                mt: 1,
+                                                color: palette.pineTeal,
+                                            }}
+                                        >
+                                            Buka bukti PDF
+                                        </Button>
+                                    </Box>
                                 ) : (
                                     <Box>
-                                        <InsertDriveFileOutlined sx={{ fontSize: 48, color: palette.turfGreen }} />
-                                        <Typography sx={{ fontWeight: 600 }}>{detail.namaFile}</Typography>
-                                        <Typography variant="body2" color="text.secondary">
-                                            Pratinjau tidak tersedia pada data contoh. Berkas asli yang
-                                            diunggah santri akan tampil di sini.
+                                        <InsertDriveFileOutlined
+                                            sx={{
+                                                fontSize: 48,
+                                                color: palette.turfGreen,
+                                            }}
+                                        />
+
+                                        <Typography
+                                            sx={{ fontWeight: 600 }}
+                                        >
+                                            {detail.namaFile}
+                                        </Typography>
+
+                                        <Typography
+                                            variant="body2"
+                                            color="text.secondary"
+                                        >
+                                            Berkas bukti pembayaran belum tersedia.
                                         </Typography>
                                     </Box>
                                 )}
                             </Box>
 
-                            {/* Rincian */}
+                            {/* Rincian pembayaran */}
                             <Box
                                 sx={{
-                                    display: 'grid', gridTemplateColumns: '140px 1fr',
-                                    gap: 0.75, rowGap: 1,
+                                    display: 'grid',
+                                    gridTemplateColumns: {
+                                        xs: '110px 1fr',
+                                        sm: '140px 1fr',
+                                    },
+                                    gap: 0.75,
+                                    rowGap: 1,
                                 }}
                             >
                                 {[
                                     ['Santri', detail.nama],
-                                    ['Tagihan', `SPP ${labelBulan(detail.bulan)}`],
+                                    ['NIS', detail.nis || '-'],
+                                    [
+                                        'Tagihan',
+                                        `SPP ${labelBulan(detail.bulan)}`,
+                                    ],
                                     ['Jumlah', rupiah(detail.jumlah)],
-                                    ['Jatuh tempo', formatTanggal(detail.jatuhTempo)],
+                                    [
+                                        'Jatuh tempo',
+                                        formatTanggal(detail.jatuhTempo),
+                                    ],
                                     [
                                         'Diunggah',
                                         `${formatTanggal(detail.tanggalUnggah)}${terlambat(detail) ? ' (melewati jatuh tempo)' : ''}`,
                                     ],
                                 ].map(([label, nilai]) => (
-                                    <Box key={label} sx={{ display: 'contents' }}>
-                                        <Typography variant="body2" color="text.secondary">{label}</Typography>
-                                        <Typography variant="body2" sx={{ fontWeight: 600 }}>{nilai}</Typography>
+                                    <Box
+                                        key={label}
+                                        sx={{ display: 'contents' }}
+                                    >
+                                        <Typography
+                                            variant="body2"
+                                            color="text.secondary"
+                                        >
+                                            {label}
+                                        </Typography>
+
+                                        <Typography
+                                            variant="body2"
+                                            sx={{ fontWeight: 600 }}
+                                        >
+                                            {nilai}
+                                        </Typography>
                                     </Box>
                                 ))}
                             </Box>
 
-                            {/* Hasil verifikasi untuk bukti yang sudah diproses */}
+                            {/* Hasil verifikasi */}
                             {detail.status === 'Disetujui' && (
                                 <Alert severity="success">
-                                    Pembayaran disetujui pada {formatTanggal(detail.diprosesPada)}.
+                                    Pembayaran telah disetujui dan tagihan
+                                    sudah berstatus Lunas.
                                 </Alert>
                             )}
+
                             {detail.status === 'Ditolak' && (
                                 <Alert severity="error">
-                                    Ditolak pada {formatTanggal(detail.diprosesPada)}. Alasan: {detail.alasanTolak}
+                                    Bukti pembayaran ditolak.
+                                    <br />
+                                    Alasan: {detail.alasanTolak || '-'}
                                 </Alert>
                             )}
 
@@ -449,30 +789,70 @@ export default function Verifikasi() {
                             )}
                         </DialogContent>
 
-                        <DialogActions sx={{ px: 3, py: 2 }}>
+                        <DialogActions
+                            sx={{ px: 3, py: 2 }}
+                        >
                             {detail.status !== 'Menunggu' && (
-                                <Button onClick={tutupDetail}>Tutup</Button>
+                                <Button onClick={tutupDetail}>
+                                    Tutup
+                                </Button>
                             )}
 
                             {detail.status === 'Menunggu' && !tolak && (
                                 <>
-                                    <Button onClick={tutupDetail}>Tutup</Button>
-                                    <Button color="error" variant="outlined" onClick={() => setTolak(true)}>
+                                    <Button
+                                        onClick={tutupDetail}
+                                        disabled={memproses}
+                                    >
+                                        Tutup
+                                    </Button>
+
+                                    <Button
+                                        color="error"
+                                        variant="outlined"
+                                        onClick={() => setTolak(true)}
+                                        disabled={memproses}
+                                    >
                                         Tolak
                                     </Button>
-                                    <Button variant="contained" onClick={setujui}>
-                                        Setujui pembayaran
+
+                                    <Button
+                                        variant="contained"
+                                        onClick={() =>
+                                            prosesPembayaran('Disetujui')
+                                        }
+                                        disabled={memproses}
+                                    >
+                                        {memproses
+                                            ? 'Memproses...'
+                                            : 'Setujui pembayaran'}
                                     </Button>
                                 </>
                             )}
 
                             {detail.status === 'Menunggu' && tolak && (
                                 <>
-                                    <Button onClick={() => { setTolak(false); setErrorAlasan(''); }}>
+                                    <Button
+                                        onClick={() => {
+                                            setTolak(false);
+                                            setErrorAlasan('');
+                                        }}
+                                        disabled={memproses}
+                                    >
                                         Kembali
                                     </Button>
-                                    <Button color="error" variant="contained" onClick={tolakBukti}>
-                                        Tolak bukti transfer
+
+                                    <Button
+                                        color="error"
+                                        variant="contained"
+                                        onClick={() =>
+                                            prosesPembayaran('Ditolak')
+                                        }
+                                        disabled={memproses}
+                                    >
+                                        {memproses
+                                            ? 'Memproses...'
+                                            : 'Tolak bukti transfer'}
                                     </Button>
                                 </>
                             )}
@@ -481,15 +861,26 @@ export default function Verifikasi() {
                 )}
             </Dialog>
 
-            {/* Pemberitahuan */}
+            {/* Notifikasi */}
             <Snackbar
-                open={Boolean(notif)}
-                autoHideDuration={3500}
-                onClose={() => setNotif('')}
-                anchorOrigin={{ vertical: 'bottom', horizontal: 'center' }}
+                open={Boolean(notif.text)}
+                autoHideDuration={4000}
+                onClose={() =>
+                    setNotif({ text: '', severity: 'success' })
+                }
+                anchorOrigin={{
+                    vertical: 'bottom',
+                    horizontal: 'center',
+                }}
             >
-                <Alert severity="success" onClose={() => setNotif('')} variant="filled">
-                    {notif}
+                <Alert
+                    severity={notif.severity}
+                    onClose={() =>
+                        setNotif({ text: '', severity: 'success' })
+                    }
+                    variant="filled"
+                >
+                    {notif.text}
                 </Alert>
             </Snackbar>
         </Box>

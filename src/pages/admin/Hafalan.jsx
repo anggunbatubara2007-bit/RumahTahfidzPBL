@@ -1,67 +1,23 @@
-import { useMemo, useState } from 'react';
+
+import { useEffect, useMemo, useState } from 'react';
 import {
-    Box, Card, Chip, LinearProgress, MenuItem, Pagination, Table, TableBody,
-    TableCell, TableContainer, TableHead, TableRow, TextField, Typography,
+    Alert, Box, Button, Card, Chip, CircularProgress, LinearProgress,
+    MenuItem, Pagination, Table, TableBody, TableCell, TableContainer,
+    TableHead, TableRow, TextField, Typography,
 } from '@mui/material';
 import Timer from '@mui/icons-material/Timer';
 import { palette } from '../../theme/theme';
 
-// TODO: ganti data dummy ini dengan data dari API backend.
-// Setoran dicatat ustadz (FR-09). Di sini admin hanya melihat seluruh data hafalan (FR-04).
+const API_URL = import.meta.env.VITE_API_URL || 'http://localhost:5000';
 
-const TARGET = 20; // halaman per bulan (1 juz)
-const BULAN = { tahun: 2026, bulan: 10, nama: 'Oktober 2026' };
-const TANGGAL_REF = '2026-10-17'; // "hari ini" untuk data dummy; ganti dengan tanggal sekarang saat data asli
+const TARGET = 20;
 const PER_PAGE = 10;
-
-const KUNCI_KELOMPOK = 'dataKelompok';
-const KELOMPOK_DEFAULT = ['Al-Fatih', 'Al-Nur', 'Ar-Rahman', 'Al-Ikhlas', 'Al-Falah', 'An-Naba'];
-
-const muatNamaKelompok = () => {
-    try {
-        const saved = JSON.parse(localStorage.getItem(KUNCI_KELOMPOK));
-        if (Array.isArray(saved)) return saved.map((k) => k.nama);
-    } catch {
-        /* data rusak: pakai daftar bawaan */
-    }
-    return KELOMPOK_DEFAULT;
-};
 
 const JENIS = ['Hafalan', "Muraja'ah"];
 
-// Warna chip jenis setoran: Hafalan hijau, Muraja'ah biru
 const WARNA_JENIS = {
     Hafalan: { bg: palette.frostedMint, text: palette.pineTeal },
     "Muraja'ah": { bg: '#DBEAFE', text: '#1E40AF' },
-};
-
-const SETORAN = [
-    { id: 1, tanggal: '2026-10-03', santri: 'Ahmad Fauzan', kelompok: 'Al-Fatih', jenis: 'Hafalan', surat: 'An-Naba 1-20', halaman: 5 },
-    { id: 2, tanggal: '2026-10-08', santri: 'Ahmad Fauzan', kelompok: 'Al-Fatih', jenis: 'Hafalan', surat: 'An-Naba 21-40', halaman: 5 },
-    { id: 3, tanggal: '2026-10-10', santri: 'Ahmad Fauzan', kelompok: 'Al-Fatih', jenis: "Muraja'ah", surat: 'Juz 29', halaman: 4 },
-    { id: 4, tanggal: '2026-10-12', santri: 'Ahmad Fauzan', kelompok: 'Al-Fatih', jenis: 'Hafalan', surat: 'Al-Mursalat 1-25', halaman: 5 },
-    { id: 5, tanggal: '2026-10-16', santri: 'Ahmad Fauzan', kelompok: 'Al-Fatih', jenis: 'Hafalan', surat: 'Al-Mursalat 26-50', halaman: 5 },
-    { id: 6, tanggal: '2026-10-05', santri: 'Tesa Damayanti', kelompok: 'Al-Nur', jenis: 'Hafalan', surat: 'An-Naziat 1-46', halaman: 7 },
-    { id: 7, tanggal: '2026-10-15', santri: 'Tesa Damayanti', kelompok: 'Al-Nur', jenis: 'Hafalan', surat: 'Abasa 1-42', halaman: 7 },
-    { id: 8, tanggal: '2026-10-09', santri: 'Citra Anggun', kelompok: 'Ar-Rahman', jenis: 'Hafalan', surat: 'An-Naba 1-20', halaman: 4 },
-    { id: 9, tanggal: '2026-10-17', santri: 'Citra Anggun', kelompok: 'Ar-Rahman', jenis: 'Hafalan', surat: 'An-Naba 21-40', halaman: 3 },
-    { id: 10, tanggal: '2026-10-06', santri: 'Rizki Hanafi', kelompok: 'Al-Fatih', jenis: 'Hafalan', surat: 'At-Takwir 1-29', halaman: 6 },
-    { id: 11, tanggal: '2026-10-14', santri: 'Rizki Hanafi', kelompok: 'Al-Fatih', jenis: 'Hafalan', surat: 'Al-Infitar 1-19', halaman: 6 },
-    { id: 12, tanggal: '2026-10-02', santri: 'Mhd. Iqbal', kelompok: 'Al-Nur', jenis: 'Hafalan', surat: 'Al-Mulk 1-30', halaman: 10 },
-    { id: 13, tanggal: '2026-10-13', santri: 'Mhd. Iqbal', kelompok: 'Al-Nur', jenis: 'Hafalan', surat: 'Al-Qalam 1-52', halaman: 10 },
-    { id: 14, tanggal: '2026-10-11', santri: 'Miftahul Jannah', kelompok: 'Ar-Rahman', jenis: "Muraja'ah", surat: 'Juz 30', halaman: 3 },
-];
-
-// ---------- Hitungan target & beasiswa ----------
-const hariBulan = new Date(BULAN.tahun, BULAN.bulan, 0).getDate();
-const hariBerjalan = Number(TANGGAL_REF.slice(8, 10));
-const targetSampaiHariIni = (TARGET * hariBerjalan) / hariBulan;
-
-// Beasiswa otomatis (FR-04): Tercapai bila sudah 20 halaman.
-// Selain itu, Tertinggal bila di bawah laju yang dibutuhkan, selebihnya Belum tercapai.
-const statusBeasiswa = (progres) => {
-    if (progres >= TARGET) return 'Tercapai';
-    return progres < targetSampaiHariIni ? 'Tertinggal' : 'Belum tercapai';
 };
 
 const WARNA_STATUS = {
@@ -72,40 +28,142 @@ const WARNA_STATUS = {
 
 const formatTanggal = (iso) =>
     new Date(`${iso}T00:00:00`).toLocaleDateString('id-ID', {
-        day: 'numeric', month: 'long', year: 'numeric',
+        day: 'numeric',
+        month: 'long',
+        year: 'numeric',
     });
 
+const getBulanIni = () => {
+    const sekarang = new Date();
+
+    return {
+        tahun: sekarang.getFullYear(),
+        bulan: sekarang.getMonth() + 1,
+        nama: sekarang.toLocaleDateString('id-ID', {
+            month: 'long',
+            year: 'numeric',
+        }),
+    };
+};
+
+const statusBeasiswa = (progres, targetSampaiHariIni) => {
+    if (progres >= TARGET) return 'Tercapai';
+    return progres < targetSampaiHariIni
+        ? 'Tertinggal'
+        : 'Belum tercapai';
+};
+
 export default function Hafalan() {
-    const daftarKelompok = useMemo(muatNamaKelompok, []);
+    const [setoran, setSetoran] = useState([]);
+    const [daftarKelompok, setDaftarKelompok] = useState([]);
+
+    const [loading, setLoading] = useState(true);
+    const [errorApi, setErrorApi] = useState('');
 
     const [tanggal, setTanggal] = useState('');
     const [jenis, setJenis] = useState('all');
     const [kelompok, setKelompok] = useState('all');
     const [halaman, setHalaman] = useState(1);
 
-    // Progres bulan ini per santri: hanya setoran hafalan baru yang dihitung (FR-04)
+    const BULAN = useMemo(getBulanIni, []);
+
+    const hariBulan = new Date(
+        BULAN.tahun,
+        BULAN.bulan,
+        0
+    ).getDate();
+
+    const hariBerjalan = new Date().getDate();
+
+    const targetSampaiHariIni =
+        (TARGET * hariBerjalan) / hariBulan;
+
+    const muatData = async () => {
+        setLoading(true);
+        setErrorApi('');
+
+        try {
+            const token = localStorage.getItem('token');
+
+            if (!token) {
+                throw new Error('Token login tidak ditemukan. Silakan login kembali.');
+            }
+
+            const response = await fetch(`${API_URL}/api/hafalan`, {
+                method: 'GET',
+                headers: {
+                    'Content-Type': 'application/json',
+                    Authorization: `Bearer ${token}`,
+                },
+            });
+
+            const hasil = await response.json();
+
+            if (!response.ok) {
+                throw new Error(
+                    hasil.message || 'Gagal mengambil data hafalan.'
+                );
+            }
+
+            setSetoran(Array.isArray(hasil.data) ? hasil.data : []);
+            setDaftarKelompok(
+                Array.isArray(hasil.kelompok) ? hasil.kelompok : []
+            );
+        } catch (error) {
+            console.error('Gagal memuat data hafalan:', error);
+            setErrorApi(error.message);
+        } finally {
+            setLoading(false);
+        }
+    };
+
+    useEffect(() => {
+        muatData();
+    }, []);
+
+    // Menghitung progres hafalan bulan berjalan per ID santri
     const progresSantri = useMemo(() => {
         const hasil = {};
-        SETORAN.forEach((s) => {
-            if (s.jenis === 'Hafalan' && s.tanggal.startsWith(`${BULAN.tahun}-${BULAN.bulan}`)) {
-                hasil[s.santri] = (hasil[s.santri] ?? 0) + s.halaman;
+
+        setoran.forEach((s) => {
+            const bulanSetoran = s.tanggal?.slice(0, 7);
+            const bulanSekarang =
+                `${BULAN.tahun}-${String(BULAN.bulan).padStart(2, '0')}`;
+
+            if (
+                s.jenis === 'Hafalan' &&
+                bulanSetoran === bulanSekarang
+            ) {
+                hasil[s.id_santri] =
+                    (hasil[s.id_santri] ?? 0) + Number(s.halaman || 0);
             }
         });
+
         return hasil;
-    }, []);
+    }, [setoran, BULAN]);
 
     const terfilter = useMemo(
         () =>
-            SETORAN.filter(
-                (s) =>
-                    (!tanggal || s.tanggal === tanggal) &&
-                    (jenis === 'all' || s.jenis === jenis) &&
-                    (kelompok === 'all' || s.kelompok === kelompok)
-            ).sort((a, b) => b.tanggal.localeCompare(a.tanggal) || b.id - a.id),
-        [tanggal, jenis, kelompok]
+            setoran
+                .filter(
+                    (s) =>
+                        (!tanggal || s.tanggal === tanggal) &&
+                        (jenis === 'all' || s.jenis === jenis) &&
+                        (kelompok === 'all' || s.kelompok === kelompok)
+                )
+                .sort(
+                    (a, b) =>
+                        b.tanggal.localeCompare(a.tanggal) ||
+                        b.id - a.id
+                ),
+        [setoran, tanggal, jenis, kelompok]
     );
 
-    const totalHalaman = Math.max(1, Math.ceil(terfilter.length / PER_PAGE));
+    const totalHalaman = Math.max(
+        1,
+        Math.ceil(terfilter.length / PER_PAGE)
+    );
+
     const halamanAman = Math.min(halaman, totalHalaman);
     const mulai = (halamanAman - 1) * PER_PAGE;
     const tampil = terfilter.slice(mulai, mulai + PER_PAGE);
@@ -118,8 +176,26 @@ export default function Hafalan() {
     return (
         <Box sx={{ display: 'grid', gap: 3 }}>
             <Typography color="text.secondary" sx={{ mt: -1 }}>
-                Riwayat setoran, capaian target {TARGET} halaman/bulan, dan status beasiswa {BULAN.nama}
+                Riwayat setoran, capaian target {TARGET} halaman/bulan,
+                dan status beasiswa {BULAN.nama}
             </Typography>
+
+            {errorApi && (
+                <Alert
+                    severity="error"
+                    action={
+                        <Button
+                            color="inherit"
+                            size="small"
+                            onClick={muatData}
+                        >
+                            Coba Lagi
+                        </Button>
+                    }
+                >
+                    {errorApi}
+                </Alert>
+            )}
 
             {/* Filter */}
             <Box sx={{ display: 'flex', flexWrap: 'wrap', gap: 2 }}>
@@ -129,7 +205,9 @@ export default function Hafalan() {
                     value={tanggal}
                     onChange={ubahFilter(setTanggal)}
                     sx={{ minWidth: 170, bgcolor: '#fff' }}
-                    slotProps={{ htmlInput: { 'aria-label': 'Filter tanggal' } }}
+                    slotProps={{
+                        htmlInput: { 'aria-label': 'Filter tanggal' },
+                    }}
                 />
 
                 <TextField
@@ -138,11 +216,15 @@ export default function Hafalan() {
                     value={jenis}
                     onChange={ubahFilter(setJenis)}
                     sx={{ minWidth: 170, bgcolor: '#fff' }}
-                    slotProps={{ htmlInput: { 'aria-label': 'Filter jenis setoran' } }}
+                    slotProps={{
+                        htmlInput: { 'aria-label': 'Filter jenis setoran' },
+                    }}
                 >
                     <MenuItem value="all">Semua jenis</MenuItem>
                     {JENIS.map((j) => (
-                        <MenuItem key={j} value={j}>{j}</MenuItem>
+                        <MenuItem key={j} value={j}>
+                            {j}
+                        </MenuItem>
                     ))}
                 </TextField>
 
@@ -152,11 +234,18 @@ export default function Hafalan() {
                     value={kelompok}
                     onChange={ubahFilter(setKelompok)}
                     sx={{ minWidth: 190, bgcolor: '#fff' }}
-                    slotProps={{ htmlInput: { 'aria-label': 'Filter kelompok' } }}
+                    slotProps={{
+                        htmlInput: { 'aria-label': 'Filter kelompok' },
+                    }}
                 >
                     <MenuItem value="all">Semua Kelompok</MenuItem>
                     {daftarKelompok.map((k) => (
-                        <MenuItem key={k} value={k}>{k}</MenuItem>
+                        <MenuItem
+                            key={k.id_kelompok}
+                            value={k.nama_kelompok}
+                        >
+                            {k.nama_kelompok}
+                        </MenuItem>
                     ))}
                 </TextField>
             </Box>
@@ -164,17 +253,26 @@ export default function Hafalan() {
             {/* Keterangan target */}
             <Box
                 sx={{
-                    display: 'flex', alignItems: 'center', gap: 1.5, p: 2, borderRadius: 3,
-                    bgcolor: palette.honeydew, border: `1px solid ${palette.aquamarine}`,
+                    display: 'flex',
+                    alignItems: 'center',
+                    gap: 1.5,
+                    p: 2,
+                    borderRadius: 3,
+                    bgcolor: palette.honeydew,
+                    border: `1px solid ${palette.aquamarine}`,
                 }}
             >
                 <Timer sx={{ color: palette.turfGreen, fontSize: 32 }} />
+
                 <Box>
                     <Typography sx={{ fontWeight: 600 }}>
-                        Target: {TARGET} halaman (1 juz)/bulan. Tercapai = beasiswa otomatis, bebas SPP bulan ini.
+                        Target: {TARGET} halaman (1 juz)/bulan.
+                        Tercapai = beasiswa otomatis, bebas SPP bulan ini.
                     </Typography>
+
                     <Typography variant="body2" color="text.secondary">
-                        Yang dihitung hanya setoran hafalan baru. Muraja'ah tidak masuk target.
+                        Yang dihitung hanya setoran hafalan baru.
+                        Muraja'ah tidak masuk target.
                     </Typography>
                 </Box>
             </Box>
@@ -189,56 +287,95 @@ export default function Hafalan() {
                                 <TableCell>Santri</TableCell>
                                 <TableCell>Jenis</TableCell>
                                 <TableCell>Surat/ayat</TableCell>
-                                <TableCell sx={{ minWidth: 190 }}>Progres bulan ini</TableCell>
-                                <TableCell align="center">Beasiswa</TableCell>
+                                <TableCell sx={{ minWidth: 190 }}>
+                                    Progres bulan ini
+                                </TableCell>
+                                <TableCell align="center">
+                                    Beasiswa
+                                </TableCell>
                             </TableRow>
                         </TableHead>
+
                         <TableBody>
-                            {tampil.map((s) => {
-                                const progres = progresSantri[s.santri] ?? 0;
-                                const status = statusBeasiswa(progres);
+                            {!loading && tampil.map((s) => {
+                                const progres =
+                                    progresSantri[s.id_santri] ?? 0;
+
+                                const status = statusBeasiswa(
+                                    progres,
+                                    targetSampaiHariIni
+                                );
 
                                 return (
                                     <TableRow key={s.id} hover>
                                         <TableCell sx={{ whiteSpace: 'nowrap' }}>
                                             {formatTanggal(s.tanggal)}
                                         </TableCell>
+
                                         <TableCell>
-                                            <Typography sx={{ fontWeight: 600 }}>{s.santri}</Typography>
-                                            <Typography variant="caption" color="text.secondary">
+                                            <Typography sx={{ fontWeight: 600 }}>
+                                                {s.santri}
+                                            </Typography>
+
+                                            <Typography
+                                                variant="caption"
+                                                color="text.secondary"
+                                            >
                                                 {s.kelompok}
                                             </Typography>
                                         </TableCell>
+
                                         <TableCell>
                                             <Chip
                                                 label={s.jenis}
                                                 size="small"
                                                 sx={{
-                                                    bgcolor: WARNA_JENIS[s.jenis].bg,
-                                                    color: WARNA_JENIS[s.jenis].text,
+                                                    bgcolor: WARNA_JENIS[s.jenis]?.bg || '#eee',
+                                                    color: WARNA_JENIS[s.jenis]?.text || '#333',
                                                     fontWeight: 600,
                                                 }}
                                             />
                                         </TableCell>
+
                                         <TableCell>{s.surat}</TableCell>
+
                                         <TableCell>
                                             <LinearProgress
                                                 variant="determinate"
-                                                value={Math.min(100, (progres / TARGET) * 100)}
-                                                color={status === 'Tertinggal' ? 'error' : 'primary'}
-                                                sx={{ height: 8, borderRadius: 4, bgcolor: palette.frostedMint }}
+                                                value={Math.min(
+                                                    100,
+                                                    (progres / TARGET) * 100
+                                                )}
+                                                color={
+                                                    status === 'Tertinggal'
+                                                        ? 'error'
+                                                        : 'primary'
+                                                }
+                                                sx={{
+                                                    height: 8,
+                                                    borderRadius: 4,
+                                                    bgcolor: palette.frostedMint,
+                                                }}
                                                 aria-label={`Progres ${s.santri}`}
                                             />
-                                            <Typography variant="caption" color="text.secondary">
+
+                                            <Typography
+                                                variant="caption"
+                                                color="text.secondary"
+                                            >
                                                 {progres}/{TARGET} halaman
                                             </Typography>
                                         </TableCell>
+
                                         <TableCell align="center">
                                             <Chip
                                                 label={status}
                                                 size="small"
                                                 color={WARNA_STATUS[status]}
-                                                sx={{ fontWeight: 600, minWidth: 110 }}
+                                                sx={{
+                                                    fontWeight: 600,
+                                                    minWidth: 110,
+                                                }}
                                             />
                                         </TableCell>
                                     </TableRow>
@@ -248,15 +385,44 @@ export default function Hafalan() {
                     </Table>
                 </TableContainer>
 
-                {terfilter.length === 0 && (
-                    <Typography color="text.secondary" sx={{ p: 4, textAlign: 'center' }}>
-                        Tidak ada setoran yang cocok. Ubah tanggal, jenis, atau kelompok.
+                {loading && (
+                    <Box
+                        sx={{
+                            display: 'flex',
+                            justifyContent: 'center',
+                            alignItems: 'center',
+                            gap: 2,
+                            p: 4,
+                        }}
+                    >
+                        <CircularProgress size={24} />
+                        <Typography color="text.secondary">
+                            Memuat data hafalan...
+                        </Typography>
+                    </Box>
+                )}
+
+                {!loading && !errorApi && terfilter.length === 0 && (
+                    <Typography
+                        color="text.secondary"
+                        sx={{ p: 4, textAlign: 'center' }}
+                    >
+                        Belum ada setoran yang cocok. Ubah filter atau
+                        periksa data setoran.
                     </Typography>
                 )}
             </Card>
 
             {/* Keterangan & halaman */}
-            <Box sx={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: 1 }}>
+            <Box
+                sx={{
+                    display: 'flex',
+                    alignItems: 'center',
+                    justifyContent: 'space-between',
+                    flexWrap: 'wrap',
+                    gap: 1,
+                }}
+            >
                 <Typography variant="body2" color="text.secondary">
                     {terfilter.length === 0
                         ? 'Menampilkan 0 setoran'

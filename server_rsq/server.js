@@ -3,16 +3,17 @@ const express = require("express");
 const cors = require("cors");
 require("dotenv").config();
 
+const path = require("path");
 const db = require("./config/db");
-
-const app = express();
-const PORT = process.env.PORT || 5000;
 
 // Routes
 const authRoutes = require("./routes/authRoutes");
 const penggunaRoutes = require("./routes/penggunaRoutes");
 const adminDashboardRoutes = require("./routes/adminDashboardRoutes");
 const kelompokRoutes = require("./routes/kelompokRoutes");
+const hafalanRoutes = require("./routes/hafalanRoutes");
+const sppRoutes = require("./routes/sppRoutes");
+const keuanganRoutes = require("./routes/keuanganRoutes");
 
 // Middleware autentikasi
 const {
@@ -20,15 +21,24 @@ const {
     authorizeRoles,
 } = require("./middleware/authMiddleware");
 
+const app = express();
+const PORT = process.env.PORT || 5000;
+
 // Middleware utama
 app.use(cors());
 app.use(express.json());
+
+// Akses file bukti transaksi
+app.use("/uploads", express.static(path.join(__dirname, "uploads")));
 
 // Menghubungkan routes
 app.use("/api/auth", authRoutes);
 app.use("/api/pengguna", penggunaRoutes);
 app.use("/api/admin", adminDashboardRoutes);
 app.use("/api/kelompok", kelompokRoutes);
+app.use("/api/hafalan", hafalanRoutes);
+app.use("/api/spp", sppRoutes);
+app.use("/api/keuangan", keuanganRoutes);
 
 // =====================================
 // ENDPOINT PENGUJIAN ROLE
