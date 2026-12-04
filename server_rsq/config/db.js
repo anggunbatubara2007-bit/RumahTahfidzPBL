@@ -14,6 +14,7 @@ db.connect((err) => {
     if (err) {
         console.error("Koneksi database gagal!");
         console.error("Kode error:", err.code);
+        console.error("Pesan:", err.message);
         return;
     }
 
