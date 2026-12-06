@@ -7,6 +7,7 @@ const {
     getUstadzDashboard,
     getSantriBimbingan,
     tambahSetoran,
+    getProfilHafalanSantri,
 } = require("../controllers/hafalanController");
 
 const {
@@ -14,7 +15,10 @@ const {
     authorizeRoles,
 } = require("../middleware/authMiddleware");
 
-// ADMIN: seluruh riwayat hafalan
+// ==========================================
+// ADMIN: Seluruh riwayat hafalan
+// GET /api/hafalan
+// ==========================================
 router.get(
     "/",
     verifyToken,
@@ -22,7 +26,10 @@ router.get(
     getAllHafalan
 );
 
-// USTADZ: dashboard
+// ==========================================
+// USTADZ: Dashboard
+// GET /api/hafalan/dashboard
+// ==========================================
 router.get(
     "/dashboard",
     verifyToken,
@@ -30,7 +37,10 @@ router.get(
     getUstadzDashboard
 );
 
-// USTADZ: daftar santri bimbingan dan riwayat setoran
+// ==========================================
+// USTADZ: Daftar santri bimbingan
+// GET /api/hafalan/santri-bimbingan
+// ==========================================
 router.get(
     "/santri-bimbingan",
     verifyToken,
@@ -38,12 +48,26 @@ router.get(
     getSantriBimbingan
 );
 
-// USTADZ: tambah setoran
+// ==========================================
+// USTADZ: Tambah setoran
+// POST /api/hafalan/setoran
+// ==========================================
 router.post(
     "/setoran",
     verifyToken,
     authorizeRoles("Ustadz"),
     tambahSetoran
+);
+
+// ==========================================
+// SANTRI: Profil, target, dan riwayat hafalan
+// GET /api/hafalan/profil-saya
+// ==========================================
+router.get(
+    "/profil-saya",
+    verifyToken,
+    authorizeRoles("Santri"),
+    getProfilHafalanSantri
 );
 
 module.exports = router;

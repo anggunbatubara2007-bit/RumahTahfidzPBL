@@ -1,4 +1,6 @@
 
+import { useEffect, useState } from "react";
+
 import {
     Avatar,
     Box,
@@ -8,6 +10,7 @@ import {
     Divider,
     Grid,
     Typography,
+    CircularProgress,
 } from "@mui/material";
 
 import PersonIcon from "@mui/icons-material/Person";
@@ -16,16 +19,78 @@ import GroupsIcon from "@mui/icons-material/Groups";
 import SchoolIcon from "@mui/icons-material/School";
 import AccountCircleIcon from "@mui/icons-material/AccountCircle";
 
-import { useAuth } from "../auth";
+const API_URL = "http://localhost:5000";
 
 export default function DashboardSantri() {
-    const { user } = useAuth();
+    const [profil, setProfil] = useState(null);
+    const [loading, setLoading] = useState(true);
+    const [error, setError] = useState("");
 
-    // Data sementara jika data akun belum terhubung ke database.
-    const nama = user?.nama || "Ahmad Fauzan";
-    const nis = user?.nis || "2024001";
-    const kelompok = user?.kelompok || "Al-Fatih";
-    const ustadz = user?.ustadz || "Ust. Hilman";
+    useEffect(() => {
+        const ambilProfil = async () => {
+            try {
+                const token = localStorage.getItem("token");
+
+                if (!token) {
+                    throw new Error("Token login tidak ditemukan. Silakan login kembali.");
+                }
+
+                const response = await fetch(`${API_URL}/api/santri/profil`, {
+                    method: "GET",
+                    headers: {
+                        Authorization: `Bearer ${token}`,
+                    },
+                });
+
+                const hasil = await response.json();
+
+                if (!response.ok) {
+                    throw new Error(
+                        hasil.message || "Gagal mengambil profil Santri."
+                    );
+                }
+
+                setProfil(hasil.santri);
+            } catch (err) {
+                console.error("Gagal mengambil profil:", err);
+                setError(err.message);
+            } finally {
+                setLoading(false);
+            }
+        };
+
+        ambilProfil();
+    }, []);
+
+    if (loading) {
+        return (
+            <Box
+                sx={{
+                    display: "flex",
+                    justifyContent: "center",
+                    py: 8,
+                }}
+            >
+                <CircularProgress color="success" />
+            </Box>
+        );
+    }
+
+    if (error || !profil) {
+        return (
+            <Box sx={{ p: 3 }}>
+                <Typography color="error" fontWeight="bold">
+                    {error || "Data profil Santri tidak tersedia."}
+                </Typography>
+            </Box>
+        );
+    }
+
+    const nama = profil.nama || "-";
+    const nis = profil.nis || "-";
+    const kelompok = profil.kelompok || "-";
+    const ustadz = profil.ustadz || "-";
+    const status = profil.status || "-";
 
     const informasiProfil = [
         {
@@ -77,11 +142,7 @@ export default function DashboardSantri() {
                 }}
             >
                 <CardContent sx={{ p: 3 }}>
-                    <Box
-                        display="flex"
-                        alignItems="center"
-                        gap={2}
-                    >
+                    <Box display="flex" alignItems="center" gap={2}>
                         <Avatar
                             sx={{
                                 width: 75,
@@ -98,20 +159,23 @@ export default function DashboardSantri() {
                                 Selamat datang,
                             </Typography>
 
-                            <Typography
-                                variant="h5"
-                                fontWeight="bold"
-                            >
+                            <Typography variant="h5" fontWeight="bold">
                                 {nama}
                             </Typography>
 
                             <Chip
-                                label="Santri Aktif"
+                                label={`Santri ${status}`}
                                 size="small"
                                 sx={{
                                     mt: 1,
-                                    bgcolor: "#D1FAE5",
-                                    color: "#065F46",
+                                    bgcolor:
+                                        status === "Aktif"
+                                            ? "#D1FAE5"
+                                            : "#FEE2E2",
+                                    color:
+                                        status === "Aktif"
+                                            ? "#065F46"
+                                            : "#991B1B",
                                     fontWeight: "bold",
                                 }}
                             />
@@ -216,10 +280,7 @@ function AlertBox() {
             }}
         >
             <CardContent>
-                <Typography
-                    fontWeight="bold"
-                    color="#065F46"
-                >
+                <Typography fontWeight="bold" color="#065F46">
                     Informasi
                 </Typography>
 

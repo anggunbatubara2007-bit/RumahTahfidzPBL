@@ -14,6 +14,7 @@ const kelompokRoutes = require("./routes/kelompokRoutes");
 const hafalanRoutes = require("./routes/hafalanRoutes");
 const sppRoutes = require("./routes/sppRoutes");
 const keuanganRoutes = require("./routes/keuanganRoutes");
+const santriRoutes = require("./routes/santriRoutes");
 
 // Middleware autentikasi
 const {
@@ -39,6 +40,7 @@ app.use("/api/kelompok", kelompokRoutes);
 app.use("/api/hafalan", hafalanRoutes);
 app.use("/api/spp", sppRoutes);
 app.use("/api/keuangan", keuanganRoutes);
+app.use("/api/santri", santriRoutes);
 
 // =====================================
 // ENDPOINT PENGUJIAN ROLE

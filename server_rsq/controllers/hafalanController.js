@@ -463,7 +463,6 @@ const tambahSetoran = async (req, res) => {
             });
         }
 
-        // Memulai transaksi pada koneksi tunggal
         await koneksi.beginTransaction();
         transaksiDimulai = true;
 
@@ -588,9 +587,163 @@ const tambahSetoran = async (req, res) => {
     }
 };
 
+// ==========================================
+// SANTRI: Profil, target, dan riwayat hafalan
+// GET /api/hafalan/profil-saya
+// ==========================================
+const getProfilHafalanSantri = async (req, res) => {
+    try {
+        // Mengambil data Santri berdasarkan akun yang sedang login.
+        const [dataSantri] = await koneksi.query(
+            `
+            SELECT
+                id_santri,
+                id_pengguna,
+                nis,
+                nama,
+                status
+            FROM santri
+            WHERE id_pengguna = ?
+            LIMIT 1
+            `,
+            [req.user.id_pengguna]
+        );
+
+        if (!dataSantri.length) {
+            return res.status(404).json({
+                message: "Data Santri tidak ditemukan.",
+            });
+        }
+
+        const santri = dataSantri[0];
+        const idSantri = santri.id_santri;
+
+        // Mengambil target bulan berjalan.
+        const [dataTarget] = await koneksi.query(
+            `
+            SELECT
+                id_target,
+                target_halaman,
+                halaman_tercapai,
+                status_beasiswa
+            FROM target_hafalan
+            WHERE id_santri = ?
+              AND bulan >= DATE_FORMAT(CURDATE(), '%Y-%m-01')
+              AND bulan < DATE_ADD(
+                  DATE_FORMAT(CURDATE(), '%Y-%m-01'),
+                  INTERVAL 1 MONTH
+              )
+            ORDER BY id_target DESC
+            LIMIT 1
+            `,
+            [idSantri]
+        );
+
+        const targetHalaman = dataTarget.length
+            ? Number(dataTarget[0].target_halaman)
+            : TARGET_BULANAN;
+
+        // Menghitung hafalan baru bulan berjalan.
+        // Murajaah sengaja tidak dihitung.
+        const [dataCapaian] = await koneksi.query(
+            `
+            SELECT
+                COALESCE(SUM(jumlah_halaman), 0) AS halaman_tercapai
+            FROM setoran
+            WHERE id_santri = ?
+              AND jenis = 'Hafalan'
+              AND tanggal >= DATE_FORMAT(CURDATE(), '%Y-%m-01')
+              AND tanggal < DATE_ADD(
+                  DATE_FORMAT(CURDATE(), '%Y-%m-01'),
+                  INTERVAL 1 MONTH
+              )
+            `,
+            [idSantri]
+        );
+
+        const halamanTercapai = Number(
+            dataCapaian[0].halaman_tercapai
+        );
+
+        const sisaTarget = Math.max(
+            targetHalaman - halamanTercapai,
+            0
+        );
+
+        const statusBeasiswa =
+            halamanTercapai >= targetHalaman
+                ? "Tercapai"
+                : "Tertinggal";
+
+        // Mengambil seluruh riwayat Hafalan dan Murajaah.
+        const [riwayat] = await koneksi.query(
+            `
+            SELECT
+                st.id_setoran,
+                DATE_FORMAT(st.tanggal, '%Y-%m-%d') AS tanggal,
+                st.jenis,
+                st.surat_ayat,
+                COALESCE(st.jumlah_halaman, 0) AS jumlah_halaman,
+                st.nilai,
+                st.catatan,
+                COALESCE(u.nama, '-') AS nama_ustadz
+            FROM setoran st
+            LEFT JOIN ustadz u
+                ON st.id_ustadz = u.id_ustadz
+            WHERE st.id_santri = ?
+            ORDER BY st.tanggal DESC, st.id_setoran DESC
+            `,
+            [idSantri]
+        );
+
+        return res.status(200).json({
+            message: "Profil hafalan Santri berhasil diambil.",
+            data: {
+                santri: {
+                    id_santri: santri.id_santri,
+                    nis: santri.nis,
+                    nama: santri.nama,
+                    status: santri.status,
+                },
+                target_halaman: targetHalaman,
+                halaman_tercapai: halamanTercapai,
+                sisa_target: sisaTarget,
+                persentase: targetHalaman > 0
+                    ? Math.min(
+                        100,
+                        Math.round(
+                            (halamanTercapai / targetHalaman) * 100
+                        )
+                    )
+                    : 0,
+                status_beasiswa: statusBeasiswa,
+                riwayat: riwayat.map((item) => ({
+                    ...item,
+                    jenis: ubahJenis(item.jenis),
+                    jumlah_halaman: Number(item.jumlah_halaman),
+                    nilai: item.nilai === null
+                        ? null
+                        : Number(item.nilai),
+                })),
+            },
+        });
+    } catch (err) {
+        console.error(
+            "Gagal mengambil profil hafalan Santri:",
+            err.message
+        );
+
+        return res.status(500).json({
+            message: "Terjadi kesalahan saat mengambil profil hafalan Santri.",
+            error: err.message,
+        });
+    }
+};
+
 module.exports = {
     getAllHafalan,
     getUstadzDashboard,
     getSantriBimbingan,
     tambahSetoran,
+    getProfilHafalanSantri,
 };

@@ -1,5 +1,5 @@
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 
 import {
     Alert,
@@ -8,6 +8,7 @@ import {
     Card,
     CardContent,
     Chip,
+    CircularProgress,
     Dialog,
     DialogActions,
     DialogContent,
@@ -29,7 +30,12 @@ import PaymentsIcon from "@mui/icons-material/Payments";
 import ContentCopyIcon from "@mui/icons-material/ContentCopy";
 import CloudUploadIcon from "@mui/icons-material/CloudUpload";
 import AccountBalanceIcon from "@mui/icons-material/AccountBalance";
+import OpenInNewIcon from "@mui/icons-material/OpenInNew";
 
+const API_URL =
+    import.meta.env.VITE_API_URL || "http://localhost:5000";
+
+// Pastikan nomor rekening ini sudah sesuai rekening resmi Pondok RSQ.
 const NOMOR_REKENING = "1234567890";
 const NAMA_BANK = "Bank Syariah Indonesia";
 const ATAS_NAMA = "PONDOK TAHFIDZ RSQ";
@@ -39,56 +45,139 @@ const formatRupiah = (angka) =>
         style: "currency",
         currency: "IDR",
         minimumFractionDigits: 0,
-    }).format(angka);
+    }).format(Number(angka) || 0);
+
+const formatBulan = (bulan) => {
+    if (!bulan) return "-";
+
+    const [tahun, bulanAngka] = String(bulan).split("-");
+
+    const tanggal = new Date(
+        Number(tahun),
+        Number(bulanAngka) - 1,
+        1
+    );
+
+    return tanggal.toLocaleDateString("id-ID", {
+        month: "long",
+        year: "numeric",
+    });
+};
+
+const formatTanggal = (tanggal) => {
+    if (!tanggal) return "-";
+
+    const bagian = String(tanggal).split("T")[0];
+    const [tahun, bulan, hari] = bagian.split("-");
+
+    if (!tahun || !bulan || !hari) return tanggal;
+
+    return new Date(
+        Number(tahun),
+        Number(bulan) - 1,
+        Number(hari)
+    ).toLocaleDateString("id-ID", {
+        day: "numeric",
+        month: "long",
+        year: "numeric",
+    });
+};
+
+const warnaStatus = (status) => {
+    if (status === "Disetujui") return "success";
+    if (status === "Ditolak") return "error";
+    if (status === "Menunggu") return "warning";
+    if (status === "Dibebaskan Beasiswa") return "success";
+
+    return "default";
+};
 
 export default function AktivitasPembayaran() {
     const [openRekening, setOpenRekening] = useState(false);
+
     const [fileBukti, setFileBukti] = useState(null);
 
-    // Status sementara. Nantinya akan diambil dari database.
-    const [statusPembayaran, setStatusPembayaran] = useState("Menunggu");
+    const [tagihan, setTagihan] = useState(null);
+    const [riwayatPembayaran, setRiwayatPembayaran] = useState([]);
+
+    const [loading, setLoading] = useState(true);
+    const [mengirim, setMengirim] = useState(false);
 
     const [pesan, setPesan] = useState("");
+    const [jenisPesan, setJenisPesan] = useState("info");
     const [openPesan, setOpenPesan] = useState(false);
 
-    const tagihan = {
-        bulan: "November 2026",
-        nominal: 500000,
-        jatuhTempo: "10 November 2026",
-    };
+    const token = localStorage.getItem("token");
 
-    const riwayatPembayaran = [
-        {
-            bulan: "Oktober 2026",
-            tanggal: "8 Oktober 2026",
-            nominal: 500000,
-            status: "Disetujui",
-        },
-        {
-            bulan: "September 2026",
-            tanggal: "9 September 2026",
-            nominal: 500000,
-            status: "Disetujui",
-        },
-        {
-            bulan: "Agustus 2026",
-            tanggal: "11 Agustus 2026",
-            nominal: 500000,
-            status: "Ditolak",
-        },
-    ];
-
-    const salinRekening = async () => {
-        try {
-            await navigator.clipboard.writeText(NOMOR_REKENING);
-            setPesan("Nomor rekening berhasil disalin.");
-        } catch {
-            setPesan("Nomor rekening tidak dapat disalin. Silakan salin secara manual.");
-        }
-
+    const tampilkanPesan = (isi, jenis = "info") => {
+        setPesan(isi);
+        setJenisPesan(jenis);
         setOpenPesan(true);
     };
 
+    // Mengambil tagihan dan riwayat pembayaran dari backend.
+    const ambilDataPembayaran = async () => {
+        try {
+            setLoading(true);
+
+            if (!token) {
+                throw new Error("Sesi login tidak ditemukan. Silakan login kembali.");
+            }
+
+            const response = await fetch(
+                `${API_URL}/api/spp/santri`,
+                {
+                    method: "GET",
+                    headers: {
+                        Authorization: `Bearer ${token}`,
+                    },
+                }
+            );
+
+            const hasil = await response.json();
+
+            if (!response.ok) {
+                throw new Error(
+                    hasil.message || "Gagal mengambil data pembayaran."
+                );
+            }
+
+            setTagihan(hasil.tagihan || null);
+            setRiwayatPembayaran(
+                Array.isArray(hasil.riwayat) ? hasil.riwayat : []
+            );
+        } catch (error) {
+            tampilkanPesan(
+                error.message || "Terjadi kesalahan saat mengambil data.",
+                "error"
+            );
+        } finally {
+            setLoading(false);
+        }
+    };
+
+    useEffect(() => {
+        ambilDataPembayaran();
+    }, []);
+
+    // Menyalin nomor rekening.
+    const salinRekening = async () => {
+        try {
+            await navigator.clipboard.writeText(NOMOR_REKENING);
+
+            tampilkanPesan(
+                "Nomor rekening berhasil disalin.",
+                "success"
+            );
+        } catch {
+            tampilkanPesan(
+                "Nomor rekening tidak dapat disalin. Silakan salin secara manual.",
+                "error"
+            );
+        }
+    };
+
+    // Validasi file bukti pembayaran.
     const pilihFile = (event) => {
         const file = event.target.files?.[0];
 
@@ -101,15 +190,21 @@ export default function AktivitasPembayaran() {
         ];
 
         if (!formatDiizinkan.includes(file.type)) {
-            setPesan("Format file harus JPG, PNG, atau PDF.");
-            setOpenPesan(true);
+            tampilkanPesan(
+                "Format file harus JPG, PNG, atau PDF.",
+                "error"
+            );
+
             event.target.value = "";
             return;
         }
 
         if (file.size > 5 * 1024 * 1024) {
-            setPesan("Ukuran file maksimal 5 MB.");
-            setOpenPesan(true);
+            tampilkanPesan(
+                "Ukuran file maksimal 5 MB.",
+                "error"
+            );
+
             event.target.value = "";
             return;
         }
@@ -117,32 +212,115 @@ export default function AktivitasPembayaran() {
         setFileBukti(file);
     };
 
-    const kirimBukti = () => {
+    // Mengirim bukti pembayaran ke backend.
+    const kirimBukti = async () => {
         if (!fileBukti) {
-            setPesan("Silakan pilih bukti pembayaran terlebih dahulu.");
-            setOpenPesan(true);
+            tampilkanPesan(
+                "Silakan pilih bukti pembayaran terlebih dahulu.",
+                "warning"
+            );
             return;
         }
 
-        // Simulasi pengiriman. Backend belum dihubungkan.
-        setStatusPembayaran("Menunggu");
-        setFileBukti(null);
+        if (!tagihan?.id_tagihan) {
+            tampilkanPesan(
+                "Tagihan tidak ditemukan.",
+                "error"
+            );
+            return;
+        }
 
-        setPesan("Bukti pembayaran berhasil dikirim dan menunggu verifikasi.");
-        setOpenPesan(true);
+        try {
+            setMengirim(true);
+
+            const formData = new FormData();
+            formData.append("bukti", fileBukti);
+
+            const response = await fetch(
+                `${API_URL}/api/spp/santri/${tagihan.id_tagihan}/bukti`,
+                {
+                    method: "POST",
+                    headers: {
+                        Authorization: `Bearer ${token}`,
+                    },
+                    body: formData,
+                }
+            );
+
+            const hasil = await response.json();
+
+            if (!response.ok) {
+                throw new Error(
+                    hasil.message || "Gagal mengirim bukti pembayaran."
+                );
+            }
+
+            setFileBukti(null);
+
+            const inputFile = document.getElementById(
+                "input-bukti-pembayaran"
+            );
+
+            if (inputFile) {
+                inputFile.value = "";
+            }
+
+            tampilkanPesan(
+                hasil.message || "Bukti pembayaran berhasil dikirim.",
+                "success"
+            );
+
+            await ambilDataPembayaran();
+        } catch (error) {
+            tampilkanPesan(
+                error.message || "Terjadi kesalahan saat mengirim bukti.",
+                "error"
+            );
+        } finally {
+            setMengirim(false);
+        }
     };
 
-    const warnaStatus = (status) => {
-        if (status === "Disetujui") return "success";
-        if (status === "Ditolak") return "error";
-        return "warning";
-    };
+    const status = tagihan?.status_tampil || "Belum Bayar";
+
+    const pembayaranDisetujui = status === "Disetujui";
+    const pembayaranDitolak = status === "Ditolak";
+    const menungguVerifikasi = status === "Menunggu";
+    const dibebaskanBeasiswa = status === "Dibebaskan Beasiswa";
+
+    const santriTidakAktif = (() => {
+        try {
+            const user = JSON.parse(localStorage.getItem("user") || "{}");
+            return user.status === "Tidak Aktif";
+        } catch {
+            return false;
+        }
+    })();
+
+    if (loading) {
+        return (
+            <Box
+                sx={{
+                    minHeight: 300,
+                    display: "flex",
+                    justifyContent: "center",
+                    alignItems: "center",
+                }}
+            >
+                <CircularProgress sx={{ color: "#047857" }} />
+            </Box>
+        );
+    }
 
     return (
         <Box sx={{ pb: 4 }}>
             {/* HEADER */}
             <Box sx={{ mb: 3 }}>
-                <Typography variant="h4" fontWeight="bold" color="#064E3B">
+                <Typography
+                    variant="h4"
+                    fontWeight="bold"
+                    color="#064E3B"
+                >
                     SPP dan Pembayaran
                 </Typography>
 
@@ -151,149 +329,252 @@ export default function AktivitasPembayaran() {
                 </Typography>
             </Box>
 
+            {santriTidakAktif && (
+                <Alert severity="info" sx={{ mb: 3 }}>
+                    Akun Anda berstatus Tidak Aktif. Anda hanya dapat melihat
+                    tagihan dan riwayat pembayaran.
+                </Alert>
+            )}
+
             {/* TAGIHAN SPP */}
             <Card sx={{ borderRadius: 3, mb: 3 }}>
                 <CardContent sx={{ p: 3 }}>
-                    <Stack
-                        direction={{ xs: "column", sm: "row" }}
-                        justifyContent="space-between"
-                        alignItems={{ xs: "flex-start", sm: "center" }}
-                        spacing={2}
-                    >
-                        <Box>
-                            <Typography color="text.secondary" variant="body2">
-                                Tagihan SPP
-                            </Typography>
-
-                            <Typography variant="h6" fontWeight="bold">
-                                {tagihan.bulan}
-                            </Typography>
-
-                            <Typography variant="body2" color="text.secondary">
-                                Jatuh tempo: {tagihan.jatuhTempo}
-                            </Typography>
-                        </Box>
-
-                        <Chip
-                            label={statusPembayaran}
-                            color={warnaStatus(statusPembayaran)}
-                            sx={{ fontWeight: "bold" }}
-                        />
-                    </Stack>
-
-                    <Divider sx={{ my: 2 }} />
-
-                    <Stack
-                        direction={{ xs: "column", sm: "row" }}
-                        justifyContent="space-between"
-                        alignItems={{ xs: "flex-start", sm: "center" }}
-                        spacing={2}
-                    >
-                        <Box>
-                            <Typography variant="body2" color="text.secondary">
-                                Total Tagihan
-                            </Typography>
-
-                            <Typography
-                                variant="h4"
-                                fontWeight="bold"
-                                color="#047857"
-                            >
-                                {formatRupiah(tagihan.nominal)}
-                            </Typography>
-                        </Box>
-
-                        <Button
-                            variant="contained"
-                            startIcon={<PaymentsIcon />}
-                            onClick={() => setOpenRekening(true)}
-                            sx={{
-                                bgcolor: "#047857",
-                                borderRadius: 2,
-                                px: 3,
-                                "&:hover": { bgcolor: "#064E3B" },
-                            }}
-                        >
-                            Bayar Sekarang
-                        </Button>
-                    </Stack>
-
-                    <Divider sx={{ my: 2 }} />
-
-                    {/* KONDISI PEMBAYARAN DITOLAK */}
-                    {statusPembayaran === "Ditolak" && (
-                        <Alert severity="error" sx={{ mb: 2 }}>
-                            Bukti pembayaran sebelumnya ditolak.
-                            Silakan periksa kembali bukti pembayaran dan kirim ulang.
-                        </Alert>
-                    )}
-
-                    {statusPembayaran === "Disetujui" ? (
-                        <Alert severity="success">
-                            Pembayaran SPP bulan ini sudah disetujui.
+                    {!tagihan ? (
+                        <Alert severity="info">
+                            Belum ada tagihan SPP yang tersedia untuk akun Anda.
                         </Alert>
                     ) : (
-                        <Box>
-                            <Typography fontWeight="bold" sx={{ mb: 1 }}>
-                                {statusPembayaran === "Ditolak"
-                                    ? "Kirim Ulang Bukti Pembayaran"
-                                    : "Upload Bukti Pembayaran"}
-                            </Typography>
-
-                            <Typography
-                                variant="body2"
-                                color="text.secondary"
-                                sx={{ mb: 2 }}
-                            >
-                                Pilih bukti transfer dalam format JPG, PNG, atau PDF.
-                                Ukuran maksimal 5 MB.
-                            </Typography>
-
+                        <>
                             <Stack
-                                direction={{ xs: "column", sm: "row" }}
+                                direction={{
+                                    xs: "column",
+                                    sm: "row",
+                                }}
+                                justifyContent="space-between"
+                                alignItems={{
+                                    xs: "flex-start",
+                                    sm: "center",
+                                }}
                                 spacing={2}
-                                alignItems={{ xs: "stretch", sm: "center" }}
                             >
-                                <Button
-                                    component="label"
-                                    variant="outlined"
-                                    startIcon={<CloudUploadIcon />}
-                                    sx={{
-                                        borderColor: "#047857",
-                                        color: "#047857",
-                                    }}
-                                >
-                                    Pilih Bukti Pembayaran
+                                <Box>
+                                    <Typography
+                                        color="text.secondary"
+                                        variant="body2"
+                                    >
+                                        Tagihan SPP
+                                    </Typography>
 
-                                    <input
-                                        hidden
-                                        type="file"
-                                        accept=".jpg,.jpeg,.png,.pdf"
-                                        onChange={pilihFile}
-                                    />
-                                </Button>
+                                    <Typography
+                                        variant="h6"
+                                        fontWeight="bold"
+                                    >
+                                        {formatBulan(tagihan.bulan)}
+                                    </Typography>
 
-                                <Button
-                                    variant="contained"
-                                    disabled={!fileBukti}
-                                    onClick={kirimBukti}
-                                    sx={{
-                                        bgcolor: "#047857",
-                                        "&:hover": { bgcolor: "#064E3B" },
-                                    }}
-                                >
-                                    {statusPembayaran === "Ditolak"
-                                        ? "Kirim Ulang Bukti"
-                                        : "Kirim Bukti"}
-                                </Button>
+                                    <Typography
+                                        variant="body2"
+                                        color="text.secondary"
+                                    >
+                                        Jatuh tempo:{" "}
+                                        {formatTanggal(tagihan.jatuh_tempo)}
+                                    </Typography>
+                                </Box>
+
+                                <Chip
+                                    label={status}
+                                    color={warnaStatus(status)}
+                                    sx={{ fontWeight: "bold" }}
+                                />
                             </Stack>
 
-                            {fileBukti && (
-                                <Alert severity="info" sx={{ mt: 2 }}>
-                                    File dipilih: {fileBukti.name}
+                            <Divider sx={{ my: 2 }} />
+
+                            <Stack
+                                direction={{
+                                    xs: "column",
+                                    sm: "row",
+                                }}
+                                justifyContent="space-between"
+                                alignItems={{
+                                    xs: "flex-start",
+                                    sm: "center",
+                                }}
+                                spacing={2}
+                            >
+                                <Box>
+                                    <Typography
+                                        variant="body2"
+                                        color="text.secondary"
+                                    >
+                                        Total Tagihan
+                                    </Typography>
+
+                                    <Typography
+                                        variant="h4"
+                                        fontWeight="bold"
+                                        color="#047857"
+                                    >
+                                        {formatRupiah(tagihan.jumlah)}
+                                    </Typography>
+                                </Box>
+
+                                {!pembayaranDisetujui &&
+                                    !dibebaskanBeasiswa &&
+                                    !menungguVerifikasi &&
+                                    !santriTidakAktif && (
+                                        <Button
+                                            variant="contained"
+                                            startIcon={<PaymentsIcon />}
+                                            onClick={() =>
+                                                setOpenRekening(true)
+                                            }
+                                            sx={{
+                                                bgcolor: "#047857",
+                                                borderRadius: 2,
+                                                px: 3,
+                                                "&:hover": {
+                                                    bgcolor: "#064E3B",
+                                                },
+                                            }}
+                                        >
+                                            Bayar Sekarang
+                                        </Button>
+                                    )}
+                            </Stack>
+
+                            <Divider sx={{ my: 2 }} />
+
+                            {pembayaranDisetujui && (
+                                <Alert severity="success">
+                                    Pembayaran SPP bulan ini sudah disetujui
+                                    oleh Admin.
                                 </Alert>
                             )}
-                        </Box>
+
+                            {dibebaskanBeasiswa && (
+                                <Alert severity="success">
+                                    Selamat! Tagihan SPP Anda dibebaskan karena
+                                    target hafalan bulanan tercapai.
+                                </Alert>
+                            )}
+
+                            {menungguVerifikasi && (
+                                <Alert severity="warning">
+                                    Bukti pembayaran sudah dikirim dan sedang
+                                    menunggu verifikasi Admin. Anda tidak perlu
+                                    mengirim bukti kembali.
+                                </Alert>
+                            )}
+
+                            {pembayaranDitolak && (
+                                <Alert severity="error" sx={{ mb: 2 }}>
+                                    <Typography fontWeight="bold">
+                                        Bukti pembayaran ditolak.
+                                    </Typography>
+
+                                    <Typography variant="body2">
+                                        Alasan:{" "}
+                                        {tagihan.alasan_penolakan ||
+                                            "Tidak ada keterangan penolakan."}
+                                    </Typography>
+                                </Alert>
+                            )}
+
+                            {!pembayaranDisetujui &&
+                                !dibebaskanBeasiswa &&
+                                !menungguVerifikasi && (
+                                    <Box>
+                                        <Typography
+                                            fontWeight="bold"
+                                            sx={{ mb: 1 }}
+                                        >
+                                            {pembayaranDitolak
+                                                ? "Kirim Ulang Bukti Pembayaran"
+                                                : "Upload Bukti Pembayaran"}
+                                        </Typography>
+
+                                        <Typography
+                                            variant="body2"
+                                            color="text.secondary"
+                                            sx={{ mb: 2 }}
+                                        >
+                                            Pilih bukti transfer dalam format
+                                            JPG, PNG, atau PDF. Ukuran maksimal
+                                            5 MB.
+                                        </Typography>
+
+                                        <Stack
+                                            direction={{
+                                                xs: "column",
+                                                sm: "row",
+                                            }}
+                                            spacing={2}
+                                            alignItems={{
+                                                xs: "stretch",
+                                                sm: "center",
+                                            }}
+                                        >
+                                            <Button
+                                                component="label"
+                                                variant="outlined"
+                                                startIcon={<CloudUploadIcon />}
+                                                disabled={santriTidakAktif}
+                                                sx={{
+                                                    borderColor: "#047857",
+                                                    color: "#047857",
+                                                }}
+                                            >
+                                                Pilih Bukti Pembayaran
+
+                                                <input
+                                                    id="input-bukti-pembayaran"
+                                                    hidden
+                                                    type="file"
+                                                    accept=".jpg,.jpeg,.png,.pdf"
+                                                    onChange={pilihFile}
+                                                />
+                                            </Button>
+
+                                            <Button
+                                                variant="contained"
+                                                disabled={
+                                                    !fileBukti ||
+                                                    mengirim ||
+                                                    santriTidakAktif
+                                                }
+                                                onClick={kirimBukti}
+                                                sx={{
+                                                    bgcolor: "#047857",
+                                                    "&:hover": {
+                                                        bgcolor: "#064E3B",
+                                                    },
+                                                }}
+                                            >
+                                                {mengirim ? (
+                                                    <CircularProgress
+                                                        size={22}
+                                                        color="inherit"
+                                                    />
+                                                ) : pembayaranDitolak ? (
+                                                    "Kirim Ulang Bukti"
+                                                ) : (
+                                                    "Kirim Bukti"
+                                                )}
+                                            </Button>
+                                        </Stack>
+
+                                        {fileBukti && (
+                                            <Alert
+                                                severity="info"
+                                                sx={{ mt: 2 }}
+                                            >
+                                                File dipilih: {fileBukti.name}
+                                            </Alert>
+                                        )}
+                                    </Box>
+                                )}
+                        </>
                     )}
                 </CardContent>
             </Card>
@@ -301,7 +582,11 @@ export default function AktivitasPembayaran() {
             {/* RIWAYAT PEMBAYARAN */}
             <Card sx={{ borderRadius: 3 }}>
                 <CardContent sx={{ p: 3 }}>
-                    <Typography variant="h6" fontWeight="bold" sx={{ mb: 2 }}>
+                    <Typography
+                        variant="h6"
+                        fontWeight="bold"
+                        sx={{ mb: 2 }}
+                    >
                         Riwayat Pembayaran
                     </Typography>
 
@@ -312,35 +597,86 @@ export default function AktivitasPembayaran() {
                                     <TableCell>
                                         <b>Bulan</b>
                                     </TableCell>
+
                                     <TableCell>
                                         <b>Tanggal</b>
                                     </TableCell>
+
                                     <TableCell>
                                         <b>Nominal</b>
                                     </TableCell>
+
                                     <TableCell>
                                         <b>Status</b>
+                                    </TableCell>
+
+                                    <TableCell>
+                                        <b>Bukti</b>
                                     </TableCell>
                                 </TableRow>
                             </TableHead>
 
                             <TableBody>
-                                {riwayatPembayaran.map((item, index) => (
-                                    <TableRow key={index}>
-                                        <TableCell>{item.bulan}</TableCell>
-                                        <TableCell>{item.tanggal}</TableCell>
-                                        <TableCell>
-                                            {formatRupiah(item.nominal)}
-                                        </TableCell>
-                                        <TableCell>
-                                            <Chip
-                                                label={item.status}
-                                                color={warnaStatus(item.status)}
-                                                size="small"
-                                            />
+                                {riwayatPembayaran.length === 0 ? (
+                                    <TableRow>
+                                        <TableCell
+                                            colSpan={5}
+                                            align="center"
+                                        >
+                                            Belum ada riwayat pembayaran.
                                         </TableCell>
                                     </TableRow>
-                                ))}
+                                ) : (
+                                    riwayatPembayaran.map((item, index) => (
+                                        <TableRow
+                                            key={
+                                                item.id_pembayaran ||
+                                                `tagihan-${item.id_tagihan}-${index}`
+                                            }
+                                        >
+                                            <TableCell>
+                                                {formatBulan(item.bulan)}
+                                            </TableCell>
+
+                                            <TableCell>
+                                                {formatTanggal(item.tanggal)}
+                                            </TableCell>
+
+                                            <TableCell>
+                                                {formatRupiah(item.nominal)}
+                                            </TableCell>
+
+                                            <TableCell>
+                                                <Chip
+                                                    label={item.status}
+                                                    color={warnaStatus(
+                                                        item.status
+                                                    )}
+                                                    size="small"
+                                                />
+                                            </TableCell>
+
+                                            <TableCell>
+                                                {item.url_bukti ? (
+                                                    <Button
+                                                        size="small"
+                                                        component="a"
+                                                        href={item.url_bukti}
+                                                        target="_blank"
+                                                        rel="noreferrer"
+                                                        endIcon={
+                                                            <OpenInNewIcon />
+                                                        }
+                                                    >
+                                                        Lihat
+                                                    </Button>
+                                                ) : (
+                                                    "-"
+                                                )}
+                                            </TableCell>
+                                        </TableRow>
+                                    ))
+                                )}
                             </TableBody>
                         </Table>
                     </TableContainer>
@@ -360,7 +696,8 @@ export default function AktivitasPembayaran() {
 
                 <DialogContent>
                     <Alert severity="info" sx={{ mb: 2 }}>
-                        Silakan transfer sesuai nominal tagihan ke rekening berikut.
+                        Silakan transfer sesuai nominal tagihan ke rekening
+                        berikut.
                     </Alert>
 
                     <Paper
@@ -371,14 +708,23 @@ export default function AktivitasPembayaran() {
                             bgcolor: "#F0FDF4",
                         }}
                     >
-                        <Stack direction="row" spacing={1} alignItems="center">
+                        <Stack
+                            direction="row"
+                            spacing={1}
+                            alignItems="center"
+                        >
                             <AccountBalanceIcon color="success" />
+
                             <Typography fontWeight="bold">
                                 {NAMA_BANK}
                             </Typography>
                         </Stack>
 
-                        <Typography variant="body2" color="text.secondary" sx={{ mt: 2 }}>
+                        <Typography
+                            variant="body2"
+                            color="text.secondary"
+                            sx={{ mt: 2 }}
+                        >
                             Nomor Rekening
                         </Typography>
 
@@ -388,7 +734,10 @@ export default function AktivitasPembayaran() {
                             justifyContent="space-between"
                             spacing={1}
                         >
-                            <Typography variant="h6" fontWeight="bold">
+                            <Typography
+                                variant="h6"
+                                fontWeight="bold"
+                            >
                                 {NOMOR_REKENING}
                             </Typography>
 
@@ -403,7 +752,10 @@ export default function AktivitasPembayaran() {
 
                         <Divider sx={{ my: 2 }} />
 
-                        <Typography variant="body2" color="text.secondary">
+                        <Typography
+                            variant="body2"
+                            color="text.secondary"
+                        >
                             Atas Nama
                         </Typography>
 
@@ -413,16 +765,27 @@ export default function AktivitasPembayaran() {
 
                         <Divider sx={{ my: 2 }} />
 
-                        <Typography variant="body2" color="text.secondary">
+                        <Typography
+                            variant="body2"
+                            color="text.secondary"
+                        >
                             Nominal Transfer
                         </Typography>
 
-                        <Typography variant="h6" fontWeight="bold" color="#047857">
-                            {formatRupiah(tagihan.nominal)}
+                        <Typography
+                            variant="h6"
+                            fontWeight="bold"
+                            color="#047857"
+                        >
+                            {formatRupiah(tagihan?.jumlah)}
                         </Typography>
                     </Paper>
 
-                    <Typography variant="body2" color="text.secondary" sx={{ mt: 2 }}>
+                    <Typography
+                        variant="body2"
+                        color="text.secondary"
+                        sx={{ mt: 2 }}
+                    >
                         Setelah transfer, tutup popup ini lalu upload bukti
                         pembayaran pada halaman SPP dan Pembayaran.
                     </Typography>
@@ -442,13 +805,16 @@ export default function AktivitasPembayaran() {
             {/* NOTIFIKASI */}
             <Snackbar
                 open={openPesan}
-                autoHideDuration={3500}
+                autoHideDuration={4000}
                 onClose={() => setOpenPesan(false)}
-                anchorOrigin={{ vertical: "bottom", horizontal: "center" }}
+                anchorOrigin={{
+                    vertical: "bottom",
+                    horizontal: "center",
+                }}
             >
                 <Alert
                     onClose={() => setOpenPesan(false)}
-                    severity="info"
+                    severity={jenisPesan}
                     variant="filled"
                 >
                     {pesan}

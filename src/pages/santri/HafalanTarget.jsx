@@ -1,11 +1,12 @@
 
-import { useMemo } from "react";
+import { useEffect, useState } from "react";
 import {
     Alert,
     Box,
     Card,
     CardContent,
     Chip,
+    CircularProgress,
     Divider,
     Grid,
     LinearProgress,
@@ -23,76 +24,241 @@ import MenuBookIcon from "@mui/icons-material/MenuBook";
 import TrackChangesIcon from "@mui/icons-material/TrackChanges";
 import EmojiEventsIcon from "@mui/icons-material/EmojiEvents";
 import HistoryIcon from "@mui/icons-material/History";
+import RefreshIcon from "@mui/icons-material/Refresh";
 
-const TARGET_HAFALAN = 20;
+const API_URL =
+    import.meta.env.VITE_API_URL || "http://localhost:5000";
 
-// Data contoh sementara. Nantinya diambil dari database.
-const RIWAYAT_HAFALAN = [
-    {
-        id: 1,
-        tanggal: "20 November 2026",
-        jenis: "Hafalan",
-        surah: "An-Naba",
-        ayat: "1–20",
-        halaman: 5,
-        nilai: 90,
-        catatan: "Bacaan sudah baik, pertahankan.",
-        ustadz: "Ust. Hilman",
-    },
-    {
-        id: 2,
-        tanggal: "18 November 2026",
-        jenis: "Muraja'ah",
-        surah: "Al-Mulk",
-        ayat: "1–15",
-        halaman: 0,
-        nilai: 95,
-        catatan: "Lancar dan sesuai tajwid.",
-        ustadz: "Ust. Hilman",
-    },
-    {
-        id: 3,
-        tanggal: "15 November 2026",
-        jenis: "Hafalan",
-        surah: "An-Naba",
-        ayat: "21–40",
-        halaman: 5,
-        nilai: 88,
-        catatan: "Perhatikan panjang pendek bacaan.",
-        ustadz: "Ust. Hilman",
-    },
-];
+const TARGET_DEFAULT = 20;
 
 export default function HafalanTarget() {
-    // Hanya setoran jenis Hafalan yang dihitung untuk target.
-    const jumlahHafalan = useMemo(
-        () =>
-            RIWAYAT_HAFALAN
-                .filter((item) => item.jenis === "Hafalan")
-                .reduce((total, item) => total + item.halaman, 0),
-        []
+    const [dataProfil, setDataProfil] = useState(null);
+    const [loading, setLoading] = useState(true);
+    const [error, setError] = useState("");
+
+    const ambilDataHafalan = async () => {
+        try {
+            setLoading(true);
+            setError("");
+
+            const token = localStorage.getItem("token");
+
+            if (!token) {
+                throw new Error(
+                    "Token login tidak ditemukan. Silakan login kembali."
+                );
+            }
+
+            const response = await fetch(
+                `${API_URL}/api/hafalan/profil-saya`,
+                {
+                    method: "GET",
+                    headers: {
+                        Authorization: `Bearer ${token}`,
+                        "Content-Type": "application/json",
+                    },
+                }
+            );
+
+            const hasil = await response.json();
+
+            if (!response.ok) {
+                throw new Error(
+                    hasil.message ||
+                    hasil.pesan ||
+                    "Gagal mengambil data hafalan."
+                );
+            }
+
+            const hasilData = hasil.data || hasil;
+
+            setDataProfil(hasilData);
+        } catch (err) {
+            console.error("Gagal mengambil data hafalan:", err);
+            setError(err.message || "Terjadi kesalahan saat mengambil data.");
+        } finally {
+            setLoading(false);
+        }
+    };
+
+    useEffect(() => {
+        ambilDataHafalan();
+    }, []);
+
+    const formatTanggal = (tanggal) => {
+        if (!tanggal) return "-";
+
+        const nilaiTanggal = new Date(tanggal);
+
+        if (Number.isNaN(nilaiTanggal.getTime())) {
+            return tanggal;
+        }
+
+        return nilaiTanggal.toLocaleDateString("id-ID", {
+            day: "2-digit",
+            month: "long",
+            year: "numeric",
+            timeZone: "UTC",
+        });
+    };
+
+    const formatNilai = (nilai) => {
+        if (nilai === null || nilai === undefined || nilai === "") {
+            return "-";
+        }
+
+        const angka = Number(nilai);
+
+        if (Number.isNaN(angka)) {
+            return nilai;
+        }
+
+        return Number.isInteger(angka)
+            ? angka
+            : angka.toFixed(2);
+    };
+
+    if (loading) {
+        return (
+            <Box
+                sx={{
+                    minHeight: "50vh",
+                    display: "flex",
+                    flexDirection: "column",
+                    alignItems: "center",
+                    justifyContent: "center",
+                    gap: 2,
+                }}
+            >
+                <CircularProgress color="success" />
+                <Typography color="text.secondary">
+                    Memuat data hafalan...
+                </Typography>
+            </Box>
+        );
+    }
+
+    if (error) {
+        return (
+            <Box sx={{ pb: 4 }}>
+                <Alert severity="error" sx={{ mb: 2 }}>
+                    {error}
+                </Alert>
+
+                <button
+                    onClick={ambilDataHafalan}
+                    style={{
+                        border: "none",
+                        background: "#064E3B",
+                        color: "white",
+                        padding: "10px 18px",
+                        borderRadius: "8px",
+                        cursor: "pointer",
+                    }}
+                >
+                    Coba Lagi
+                </button>
+            </Box>
+        );
+    }
+
+    if (!dataProfil) {
+        return (
+            <Alert severity="info">
+                Data hafalan belum tersedia.
+            </Alert>
+        );
+    }
+
+    // Mendukung beberapa kemungkinan nama properti dari respons API.
+    const dataTarget =
+        dataProfil.target ||
+        dataProfil.target_hafalan ||
+        dataProfil.data_target ||
+        {};
+
+    const daftarRiwayat =
+        dataProfil.riwayat ||
+        dataProfil.riwayat_hafalan ||
+        dataProfil.setoran ||
+        dataProfil.data_riwayat ||
+        [];
+
+    const TARGET_HAFALAN = Number(
+        dataProfil.target_halaman ??
+        dataProfil.target_bulanan ??
+        dataTarget.target_halaman ??
+        dataTarget.target ??
+        TARGET_DEFAULT
     );
 
-    const sisaTarget = Math.max(TARGET_HAFALAN - jumlahHafalan, 0);
+    const jumlahHafalan = Number(
+        dataProfil.halaman_tercapai ??
+        dataProfil.jumlah_hafalan ??
+        dataProfil.total_halaman ??
+        dataTarget.halaman_tercapai ??
+        0
+    );
+
+    const sisaTarget = Math.max(
+        Number(
+            dataProfil.sisa_target ??
+            dataTarget.sisa_target ??
+            TARGET_HAFALAN - jumlahHafalan
+        ),
+        0
+    );
 
     const progress = Math.min(
-        (jumlahHafalan / TARGET_HAFALAN) * 100,
+        Math.max((jumlahHafalan / TARGET_HAFALAN) * 100, 0),
         100
     );
 
-    const targetTercapai = jumlahHafalan >= TARGET_HAFALAN;
+    const targetTercapai =
+        dataProfil.status_beasiswa === "Tercapai" ||
+        dataTarget.status_beasiswa === "Tercapai" ||
+        jumlahHafalan >= TARGET_HAFALAN;
+
+    const riwayat = Array.isArray(daftarRiwayat)
+        ? daftarRiwayat
+        : [];
 
     return (
         <Box sx={{ pb: 4 }}>
             {/* HEADER */}
-            <Box sx={{ mb: 3 }}>
-                <Typography variant="h4" fontWeight="bold" color="#064E3B">
-                    Hafalan dan Target
-                </Typography>
+            <Box
+                sx={{
+                    mb: 3,
+                    display: "flex",
+                    justifyContent: "space-between",
+                    alignItems: "center",
+                    flexWrap: "wrap",
+                    gap: 2,
+                }}
+            >
+                <Box>
+                    <Typography
+                        variant="h4"
+                        fontWeight="bold"
+                        color="#064E3B"
+                    >
+                        Hafalan dan Target
+                    </Typography>
 
-                <Typography color="text.secondary">
-                    Pantau riwayat setoran dan pencapaian target hafalan bulananmu.
-                </Typography>
+                    <Typography color="text.secondary">
+                        Pantau riwayat setoran dan pencapaian target
+                        hafalan bulananmu.
+                    </Typography>
+                </Box>
+
+                <Chip
+                    icon={<RefreshIcon />}
+                    label="Muat Ulang"
+                    clickable
+                    onClick={ambilDataHafalan}
+                    color="success"
+                    variant="outlined"
+                />
             </Box>
 
             {/* RINGKASAN TARGET */}
@@ -102,15 +268,24 @@ export default function HafalanTarget() {
                         <CardContent>
                             <MenuBookIcon color="success" />
 
-                            <Typography color="text.secondary" sx={{ mt: 1 }}>
+                            <Typography
+                                color="text.secondary"
+                                sx={{ mt: 1 }}
+                            >
                                 Target Hafalan Bulanan
                             </Typography>
 
-                            <Typography variant="h4" fontWeight="bold">
-                                20 Halaman
+                            <Typography
+                                variant="h4"
+                                fontWeight="bold"
+                            >
+                                {TARGET_HAFALAN} Halaman
                             </Typography>
 
-                            <Typography variant="body2" color="text.secondary">
+                            <Typography
+                                variant="body2"
+                                color="text.secondary"
+                            >
                                 Setara 1 juz per bulan
                             </Typography>
                         </CardContent>
@@ -122,15 +297,24 @@ export default function HafalanTarget() {
                         <CardContent>
                             <HistoryIcon color="success" />
 
-                            <Typography color="text.secondary" sx={{ mt: 1 }}>
+                            <Typography
+                                color="text.secondary"
+                                sx={{ mt: 1 }}
+                            >
                                 Hafalan Terkumpul
                             </Typography>
 
-                            <Typography variant="h4" fontWeight="bold">
+                            <Typography
+                                variant="h4"
+                                fontWeight="bold"
+                            >
                                 {jumlahHafalan} Halaman
                             </Typography>
 
-                            <Typography variant="body2" color="text.secondary">
+                            <Typography
+                                variant="body2"
+                                color="text.secondary"
+                            >
                                 Hafalan baru bulan berjalan
                             </Typography>
                         </CardContent>
@@ -142,15 +326,24 @@ export default function HafalanTarget() {
                         <CardContent>
                             <TrackChangesIcon color="success" />
 
-                            <Typography color="text.secondary" sx={{ mt: 1 }}>
+                            <Typography
+                                color="text.secondary"
+                                sx={{ mt: 1 }}
+                            >
                                 Sisa Target
                             </Typography>
 
-                            <Typography variant="h4" fontWeight="bold">
+                            <Typography
+                                variant="h4"
+                                fontWeight="bold"
+                            >
                                 {sisaTarget} Halaman
                             </Typography>
 
-                            <Typography variant="body2" color="text.secondary">
+                            <Typography
+                                variant="body2"
+                                color="text.secondary"
+                            >
                                 Halaman yang perlu disetorkan
                             </Typography>
                         </CardContent>
@@ -161,12 +354,20 @@ export default function HafalanTarget() {
             {/* PROGRESS */}
             <Card sx={{ borderRadius: 3, mb: 3 }}>
                 <CardContent>
-                    <Box display="flex" justifyContent="space-between" mb={1}>
+                    <Box
+                        display="flex"
+                        justifyContent="space-between"
+                        alignItems="center"
+                        mb={1}
+                    >
                         <Typography fontWeight="bold">
                             Progress Pencapaian Target
                         </Typography>
 
-                        <Typography fontWeight="bold" color="success.main">
+                        <Typography
+                            fontWeight="bold"
+                            color="success.main"
+                        >
                             {progress.toFixed(0)}%
                         </Typography>
                     </Box>
@@ -185,12 +386,23 @@ export default function HafalanTarget() {
                         }}
                     />
 
-                    <Box display="flex" justifyContent="space-between" mt={1}>
-                        <Typography variant="body2" color="text.secondary">
+                    <Box
+                        display="flex"
+                        justifyContent="space-between"
+                        mt={1}
+                        flexWrap="wrap"
+                    >
+                        <Typography
+                            variant="body2"
+                            color="text.secondary"
+                        >
                             {jumlahHafalan} dari {TARGET_HAFALAN} halaman
                         </Typography>
 
-                        <Typography variant="body2" color="text.secondary">
+                        <Typography
+                            variant="body2"
+                            color="text.secondary"
+                        >
                             Sisa {sisaTarget} halaman
                         </Typography>
                     </Box>
@@ -200,9 +412,16 @@ export default function HafalanTarget() {
             {/* STATUS BEASISWA */}
             <Card sx={{ borderRadius: 3, mb: 4 }}>
                 <CardContent>
-                    <Box display="flex" alignItems="center" gap={2}>
+                    <Box
+                        display="flex"
+                        alignItems="center"
+                        gap={2}
+                    >
                         <EmojiEventsIcon
-                            sx={{ fontSize: 42, color: "#047857" }}
+                            sx={{
+                                fontSize: 42,
+                                color: "#047857",
+                            }}
                         />
 
                         <Box>
@@ -216,14 +435,20 @@ export default function HafalanTarget() {
                                         ? "Target Tercapai"
                                         : "Belum Tercapai"
                                 }
-                                color={targetTercapai ? "success" : "warning"}
+                                color={
+                                    targetTercapai
+                                        ? "success"
+                                        : "warning"
+                                }
                                 sx={{ mt: 0.5 }}
                             />
                         </Box>
                     </Box>
 
                     <Alert
-                        severity={targetTercapai ? "success" : "info"}
+                        severity={
+                            targetTercapai ? "success" : "info"
+                        }
                         sx={{ mt: 2 }}
                     >
                         {targetTercapai
@@ -234,63 +459,136 @@ export default function HafalanTarget() {
             </Card>
 
             {/* RIWAYAT SETORAN */}
-            <Typography variant="h6" fontWeight="bold" sx={{ mb: 2 }}>
+            <Typography
+                variant="h6"
+                fontWeight="bold"
+                sx={{ mb: 2 }}
+            >
                 Riwayat Hafalan dan Muraja'ah
             </Typography>
 
             <TableContainer
                 component={Paper}
-                sx={{ borderRadius: 3, overflowX: "auto" }}
+                sx={{
+                    borderRadius: 3,
+                    overflowX: "auto",
+                }}
             >
                 <Table sx={{ minWidth: 850 }}>
                     <TableHead sx={{ bgcolor: "#ECFDF5" }}>
                         <TableRow>
-                            <TableCell><b>Tanggal</b></TableCell>
-                            <TableCell><b>Jenis Setoran</b></TableCell>
-                            <TableCell><b>Surah dan Ayat</b></TableCell>
-                            <TableCell><b>Nilai</b></TableCell>
-                            <TableCell><b>Ustadz</b></TableCell>
-                            <TableCell><b>Catatan</b></TableCell>
+                            <TableCell>
+                                <b>Tanggal</b>
+                            </TableCell>
+
+                            <TableCell>
+                                <b>Jenis Setoran</b>
+                            </TableCell>
+
+                            <TableCell>
+                                <b>Surah dan Ayat</b>
+                            </TableCell>
+
+                            <TableCell>
+                                <b>Halaman</b>
+                            </TableCell>
+
+                            <TableCell>
+                                <b>Nilai</b>
+                            </TableCell>
+
+                            <TableCell>
+                                <b>Ustadz</b>
+                            </TableCell>
+
+                            <TableCell>
+                                <b>Catatan</b>
+                            </TableCell>
                         </TableRow>
                     </TableHead>
 
                     <TableBody>
-                        {RIWAYAT_HAFALAN.map((item) => (
-                            <TableRow key={item.id}>
-                                <TableCell>{item.tanggal}</TableCell>
+                        {riwayat.map((item, index) => {
+                            const jenis =
+                                item.jenis === "Murajaah"
+                                    ? "Muraja'ah"
+                                    : item.jenis || "-";
 
-                                <TableCell>
-                                    <Chip
-                                        label={item.jenis}
-                                        size="small"
-                                        color={
-                                            item.jenis === "Hafalan"
-                                                ? "success"
-                                                : "info"
-                                        }
-                                    />
-                                </TableCell>
+                            const suratAyat =
+                                item.surat_ayat ||
+                                item.surat ||
+                                item.surah_ayat ||
+                                "-";
 
-                                <TableCell>
-                                    {item.surah} ({item.ayat})
-                                </TableCell>
+                            const ustadz =
+                                item.nama_ustadz ||
+                                item.ustadz ||
+                                "-";
 
-                                <TableCell>
-                                    <Typography fontWeight="bold">
-                                        {item.nilai}
-                                    </Typography>
-                                </TableCell>
+                            return (
+                                <TableRow
+                                    key={
+                                        item.id_setoran ||
+                                        item.id ||
+                                        index
+                                    }
+                                    hover
+                                >
+                                    <TableCell>
+                                        {formatTanggal(item.tanggal)}
+                                    </TableCell>
 
-                                <TableCell>{item.ustadz}</TableCell>
+                                    <TableCell>
+                                        <Chip
+                                            label={jenis}
+                                            size="small"
+                                            color={
+                                                jenis === "Hafalan"
+                                                    ? "success"
+                                                    : "info"
+                                            }
+                                        />
+                                    </TableCell>
 
-                                <TableCell>{item.catatan}</TableCell>
-                            </TableRow>
-                        ))}
+                                    <TableCell>
+                                        {suratAyat}
+                                    </TableCell>
 
-                        {RIWAYAT_HAFALAN.length === 0 && (
+                                    <TableCell>
+                                        {Number(
+                                            item.jumlah_halaman ??
+                                            item.halaman ??
+                                            0
+                                        )}
+                                    </TableCell>
+
+                                    <TableCell>
+                                        <Typography fontWeight="bold">
+                                            {formatNilai(item.nilai)}
+                                        </Typography>
+                                    </TableCell>
+
+                                    <TableCell>
+                                        {ustadz}
+                                    </TableCell>
+
+                                    <TableCell>
+                                        {item.catatan || "-"}
+                                    </TableCell>
+                                </TableRow>
+                            );
+                        })}
+
+                        {riwayat.length === 0 && (
                             <TableRow>
-                                <TableCell colSpan={6} align="center">
-                                    Belum ada riwayat setoran hafalan.
+                                <TableCell
+                                    colSpan={7}
+                                    align="center"
+                                    sx={{ py: 4 }}
+                                >
+                                    <Typography color="text.secondary">
+                                        Belum ada riwayat setoran hafalan.
+                                    </Typography>
                                 </TableCell>
                             </TableRow>
                         )}
@@ -305,8 +603,9 @@ export default function HafalanTarget() {
                 color="text.secondary"
                 sx={{ mt: 2 }}
             >
-                Catatan: Muraja'ah ditampilkan dalam riwayat setoran, tetapi
-                tidak dihitung sebagai pencapaian target hafalan baru.
+                Catatan: Muraja'ah ditampilkan dalam riwayat setoran,
+                tetapi tidak dihitung sebagai pencapaian target
+                hafalan baru.
             </Typography>
         </Box>
     );
