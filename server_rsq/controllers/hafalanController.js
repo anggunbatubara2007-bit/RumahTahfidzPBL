@@ -13,6 +13,37 @@ const NILAI_ANGKA = {
     D: 1.00,
 };
 
+const NILAI_HURUF = {
+    "4.00": "A",
+    "3.50": "B+",
+    "3.00": "B",
+    "2.50": "C+",
+    "2.00": "C",
+    "1.00": "D",
+};
+
+// Mengubah nilai angka database menjadi nilai huruf.
+const ubahNilaiKeHuruf = (nilai) => {
+    if (nilai === null || nilai === undefined || nilai === "") {
+        return null;
+    }
+
+    const teks = String(nilai).trim().toUpperCase();
+
+    // Jika sudah berupa huruf, langsung gunakan.
+    if (Object.keys(NILAI_ANGKA).includes(teks)) {
+        return teks;
+    }
+
+    const angka = Number(teks);
+
+    if (Number.isNaN(angka)) {
+        return "-";
+    }
+
+    return NILAI_HURUF[angka.toFixed(2)] || "-";
+};
+
 const ubahJenis = (jenis) =>
     jenis === "Muraja'ah" || jenis === "Murajaah"
         ? "Murajaah"
@@ -57,7 +88,7 @@ const getAllHafalan = (req, res) => {
             ...item,
             jenis: ubahJenis(item.jenis),
             halaman: Number(item.halaman),
-            nilai: item.nilai === null ? null : Number(item.nilai),
+            nilai: ubahNilaiKeHuruf(item.nilai),
         }));
 
         const sqlKelompok = `
@@ -230,7 +261,7 @@ const getUstadzDashboard = async (req, res) => {
                 ...item,
                 jenis: ubahJenis(item.jenis),
                 jumlah_halaman: Number(item.jumlah_halaman),
-                nilai: item.nilai === null ? null : Number(item.nilai),
+                nilai: ubahNilaiKeHuruf(item.nilai),
             })),
         });
     } catch (err) {
@@ -341,7 +372,7 @@ const getSantriBimbingan = async (req, res) => {
                 ...item,
                 jenis: ubahJenis(item.jenis),
                 halaman: Number(item.halaman),
-                nilai: item.nilai === null ? null : Number(item.nilai),
+                nilai: ubahNilaiKeHuruf(item.nilai),
             })),
             target,
         });
@@ -371,22 +402,27 @@ const tambahSetoran = async (req, res) => {
             catatan,
         } = req.body;
 
+        const catatanBersih =
+            typeof catatan === "string" ? catatan.trim() : "";
+
         if (
             !id_santri ||
             !jenis ||
             !tanggal ||
             !surat ||
+            !String(surat).trim() ||
             !halaman ||
-            !nilai
+            !nilai ||
+            !catatanBersih
         ) {
             return res.status(400).json({
-                message: "Semua data wajib diisi kecuali catatan.",
+                message: "Semua data wajib diisi, termasuk catatan.",
             });
         }
 
         const jenisDB = ubahJenis(jenis);
         const jumlahHalaman = Number(halaman);
-        const nilaiAngka = NILAI_ANGKA[nilai];
+        const nilaiAngka = NILAI_ANGKA[String(nilai).trim().toUpperCase()];
 
         if (!["Hafalan", "Murajaah"].includes(jenisDB)) {
             return res.status(400).json({
@@ -402,7 +438,7 @@ const tambahSetoran = async (req, res) => {
 
         if (!nilaiAngka) {
             return res.status(400).json({
-                message: "Nilai setoran tidak valid.",
+                message: "Nilai setoran tidak valid. Pilih A, B+, B, C+, C, atau D.",
             });
         }
 
@@ -481,7 +517,7 @@ const tambahSetoran = async (req, res) => {
                 jumlahHalaman,
                 surat.trim(),
                 tanggal,
-                catatan ? catatan.trim() : null,
+                catatanBersih,
             ]
         );
 
@@ -562,7 +598,8 @@ const tambahSetoran = async (req, res) => {
                 nama_santri: dataSantri[0].nama,
                 jenis: ubahJenis(jenisDB),
                 halaman: jumlahHalaman,
-                nilai,
+                nilai: ubahNilaiKeHuruf(nilaiAngka),
+                catatan: catatanBersih,
                 tanggal,
             },
         });
@@ -593,7 +630,6 @@ const tambahSetoran = async (req, res) => {
 // ==========================================
 const getProfilHafalanSantri = async (req, res) => {
     try {
-        // Mengambil data Santri berdasarkan akun yang sedang login.
         const [dataSantri] = await koneksi.query(
             `
             SELECT
@@ -618,7 +654,6 @@ const getProfilHafalanSantri = async (req, res) => {
         const santri = dataSantri[0];
         const idSantri = santri.id_santri;
 
-        // Mengambil target bulan berjalan.
         const [dataTarget] = await koneksi.query(
             `
             SELECT
@@ -643,8 +678,6 @@ const getProfilHafalanSantri = async (req, res) => {
             ? Number(dataTarget[0].target_halaman)
             : TARGET_BULANAN;
 
-        // Menghitung hafalan baru bulan berjalan.
-        // Murajaah sengaja tidak dihitung.
         const [dataCapaian] = await koneksi.query(
             `
             SELECT
@@ -675,7 +708,6 @@ const getProfilHafalanSantri = async (req, res) => {
                 ? "Tercapai"
                 : "Tertinggal";
 
-        // Mengambil seluruh riwayat Hafalan dan Murajaah.
         const [riwayat] = await koneksi.query(
             `
             SELECT
@@ -721,9 +753,7 @@ const getProfilHafalanSantri = async (req, res) => {
                     ...item,
                     jenis: ubahJenis(item.jenis),
                     jumlah_halaman: Number(item.jumlah_halaman),
-                    nilai: item.nilai === null
-                        ? null
-                        : Number(item.nilai),
+                    nilai: ubahNilaiKeHuruf(item.nilai),
                 })),
             },
         });

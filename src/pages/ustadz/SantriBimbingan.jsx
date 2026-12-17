@@ -30,13 +30,19 @@ const NILAI_ANGKA = {
     D: 1,
 };
 
-const angkaKeNilai = (angka) => {
-    if (angka === null || angka === undefined) return '-';
+const angkaKeNilai = (nilai) => {
+    if (nilai === null || nilai === undefined || nilai === '') return '-';
 
-    const nilai = Number(angka);
+    const teks = String(nilai).trim().toUpperCase();
+
+    // Jika API sudah mengirim nilai huruf, tampilkan langsung.
+    if (NILAI.includes(teks)) return teks;
+
+    // Konversi nilai angka lama menjadi huruf.
+    const angka = Number(teks);
 
     return Object.keys(NILAI_ANGKA).find(
-        (huruf) => NILAI_ANGKA[huruf] === nilai
+        (huruf) => NILAI_ANGKA[huruf] === angka
     ) || '-';
 };
 
@@ -198,7 +204,6 @@ export default function SantriBimbingan() {
         (s) => String(s.id_santri) === String(form.id_santri)
     );
 
-    // Daftar bulan berdasarkan riwayat setoran dari database.
     const daftarBulan = useMemo(() => {
         const daftar = new Set([bulanIni]);
 
@@ -209,7 +214,6 @@ export default function SantriBimbingan() {
         return Array.from(daftar).sort((a, b) => b.localeCompare(a));
     }, [setoran]);
 
-    // Progres bulan berjalan. Murajaah tidak dihitung.
     const progres = useMemo(() => {
         const hasil = {};
 
@@ -226,7 +230,6 @@ export default function SantriBimbingan() {
         return hasil;
     }, [setoran]);
 
-    // Riwayat santri berdasarkan bulan yang dipilih.
     const riwayatSantriBulan = useMemo(() => {
         if (!form.id_santri) return [];
 
@@ -355,6 +358,7 @@ export default function SantriBimbingan() {
 
         const surat = form.surat.trim();
         const jumlah = Number(form.halaman);
+        const catatan = form.catatan.trim();
         const baru = {};
 
         if (!form.id_santri) baru.id_santri = 'Pilih santri.';
@@ -373,6 +377,10 @@ export default function SantriBimbingan() {
 
         if (!form.nilai) baru.nilai = 'Nilai wajib dipilih.';
 
+        if (!catatan) {
+            baru.catatan = 'Catatan wajib diisi.';
+        }
+
         setErrors(baru);
 
         if (Object.keys(baru).length > 0) return;
@@ -389,7 +397,7 @@ export default function SantriBimbingan() {
                     surat,
                     halaman: jumlah,
                     nilai: form.nilai,
-                    catatan: form.catatan.trim(),
+                    catatan,
                 }),
             });
 
@@ -847,13 +855,16 @@ export default function SantriBimbingan() {
                             </Box>
 
                             <TextField
-                                label="Catatan (tidak wajib)"
+                                label="Catatan (wajib diisi)"
                                 name="catatan"
                                 value={form.catatan}
                                 onChange={ubahForm}
+                                error={Boolean(errors.catatan)}
+                                helperText={errors.catatan || 'Catatan wajib diisi.'}
                                 multiline
                                 minRows={2}
                                 fullWidth
+                                required
                             />
 
                             {form.jenis === "Muraja'ah" && (

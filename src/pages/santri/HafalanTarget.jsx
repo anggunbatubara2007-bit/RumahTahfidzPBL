@@ -31,6 +31,40 @@ const API_URL =
 
 const TARGET_DEFAULT = 20;
 
+// Konversi nilai angka menjadi huruf
+const NILAI_HURUF = {
+    "4.00": "A",
+    "3.50": "B+",
+    "3.00": "B",
+    "2.50": "C+",
+    "2.00": "C",
+    "1.00": "D",
+};
+
+const formatNilai = (nilai) => {
+    if (nilai === null || nilai === undefined || nilai === "") {
+        return "-";
+    }
+
+    const teks = String(nilai).trim().toUpperCase();
+
+    // Jika API sudah mengirim nilai berupa huruf
+    const daftarNilai = ["A", "B+", "B", "C+", "C", "D"];
+
+    if (daftarNilai.includes(teks)) {
+        return teks;
+    }
+
+    // Jika API masih mengirim angka dari database
+    const angka = Number(teks);
+
+    if (Number.isNaN(angka)) {
+        return "-";
+    }
+
+    return NILAI_HURUF[angka.toFixed(2)] || "-";
+};
+
 export default function HafalanTarget() {
     const [dataProfil, setDataProfil] = useState(null);
     const [loading, setLoading] = useState(true);
@@ -100,22 +134,6 @@ export default function HafalanTarget() {
             year: "numeric",
             timeZone: "UTC",
         });
-    };
-
-    const formatNilai = (nilai) => {
-        if (nilai === null || nilai === undefined || nilai === "") {
-            return "-";
-        }
-
-        const angka = Number(nilai);
-
-        if (Number.isNaN(angka)) {
-            return nilai;
-        }
-
-        return Number.isInteger(angka)
-            ? angka
-            : angka.toFixed(2);
     };
 
     if (loading) {

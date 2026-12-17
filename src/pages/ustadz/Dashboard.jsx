@@ -34,6 +34,38 @@ const PER_PAGE = 10;
 
 const JENIS = ['Hafalan', "Muraja'ah"];
 
+const DAFTAR_NILAI = ['A', 'B+', 'B', 'C+', 'C', 'D'];
+
+const NILAI_HURUF = {
+    '4.00': 'A',
+    '3.50': 'B+',
+    '3.00': 'B',
+    '2.50': 'C+',
+    '2.00': 'C',
+    '1.00': 'D',
+};
+
+// Menerima nilai huruf maupun angka dari backend.
+const formatNilai = (nilai) => {
+    if (nilai === null || nilai === undefined || nilai === '') {
+        return '-';
+    }
+
+    const teks = String(nilai).trim().toUpperCase();
+
+    if (DAFTAR_NILAI.includes(teks)) {
+        return teks;
+    }
+
+    const angka = Number(teks);
+
+    if (Number.isNaN(angka)) {
+        return '-';
+    }
+
+    return NILAI_HURUF[angka.toFixed(2)] || '-';
+};
+
 const WARNA_JENIS = {
     Hafalan: {
         bg: palette.frostedMint,
@@ -92,7 +124,7 @@ const normalisasiJenis = (jenis) => {
     return jenis || '-';
 };
 
-// Kartu statistik tetap menggunakan desain lama
+// Kartu statistik tetap menggunakan desain lama.
 function KartuStatistik({
     title,
     value,
@@ -174,12 +206,12 @@ export default function UstadzDashboard() {
     const [tanggal, setTanggal] = useState('');
     const [halaman, setHalaman] = useState(1);
 
-    // State untuk data backend
+    // State untuk data backend.
     const [dataDashboard, setDataDashboard] = useState(null);
     const [loading, setLoading] = useState(true);
     const [error, setError] = useState('');
 
-    // Mengambil data dashboard dari backend
+    // Mengambil data dashboard dari backend.
     useEffect(() => {
         const ambilDashboard = async () => {
             try {
@@ -227,7 +259,7 @@ export default function UstadzDashboard() {
     const statistik = dataDashboard?.statistik || {};
     const ustadz = dataDashboard?.ustadz || {};
 
-    // Mengubah format data backend agar sesuai dengan tabel lama
+    // Mengubah format data backend agar sesuai dengan tabel lama.
     const SETORAN = (dataDashboard?.setoranTerbaru || []).map((item) => ({
         id: item.id_setoran,
         tanggal: item.tanggal,
@@ -235,14 +267,11 @@ export default function UstadzDashboard() {
         jenis: normalisasiJenis(item.jenis),
         surat: item.surat_ayat || '-',
         halaman: Number(item.jumlah_halaman || 0),
-        nilai:
-            item.nilai === null || item.nilai === undefined
-                ? '-'
-                : String(item.nilai),
+        nilai: formatNilai(item.nilai),
         catatan: item.catatan || '-',
     }));
 
-    // Statistik dari database
+    // Statistik dari database.
     const STATISTIK = [
         {
             title: 'Santri bimbingan',
@@ -271,7 +300,7 @@ export default function UstadzDashboard() {
         },
     ];
 
-    // Pencarian dan filter tetap seperti desain lama
+    // Pencarian dan filter tetap seperti desain lama.
     const terfilter = useMemo(() => {
         const q = cari.trim().toLowerCase();
 
