@@ -1,12 +1,30 @@
 
 import { useEffect, useMemo, useState } from 'react';
 import {
-    Alert, Box, Button, Card, Chip, Checkbox, Dialog, DialogActions,
-    DialogContent, DialogContentText, DialogTitle, FormControl,
-    IconButton, InputAdornment, InputLabel, ListItemText, MenuItem,
-    OutlinedInput, Pagination, Select, Snackbar, Table, TableBody,
-    TableCell, TableContainer, TableHead, TableRow, TextField,
-    Tooltip, Typography,
+    Alert,
+    Box,
+    Button,
+    Card,
+    Chip,
+    Dialog,
+    DialogActions,
+    DialogContent,
+    DialogContentText,
+    DialogTitle,
+    IconButton,
+    InputAdornment,
+    MenuItem,
+    Pagination,
+    Snackbar,
+    Table,
+    TableBody,
+    TableCell,
+    TableContainer,
+    TableHead,
+    TableRow,
+    TextField,
+    Tooltip,
+    Typography,
 } from '@mui/material';
 
 import SearchIcon from '@mui/icons-material/Search';
@@ -28,7 +46,6 @@ const FORM_KOSONG = {
     nip: '',
     username: '',
     password: '',
-    kelompok: [],
     status: 'Aktif',
 };
 
@@ -209,7 +226,6 @@ export default function DataUstadz() {
             nip: u.nip,
             username: u.username,
             password: '',
-            kelompok: [...u.kelompokIds],
             status: u.status,
         });
 
@@ -295,7 +311,6 @@ export default function DataUstadz() {
             username,
             password,
             status: form.status,
-            kelompok_ids: form.kelompok,
         };
 
         try {
@@ -777,93 +792,6 @@ export default function DataUstadz() {
                         }}
                         fullWidth
                     />
-
-                    {/* PILIH BEBERAPA KELOMPOK */}
-                    <FormControl fullWidth>
-                        <InputLabel id="kelompok-ustadz-label">
-                            Kelompok dibina
-                        </InputLabel>
-
-                        <Select
-                            labelId="kelompok-ustadz-label"
-                            multiple
-                            name="kelompok"
-                            value={form.kelompok}
-                            onChange={ubahForm}
-                            input={
-                                <OutlinedInput label="Kelompok dibina" />
-                            }
-                            renderValue={(selected) => (
-                                <Box
-                                    sx={{
-                                        display: 'flex',
-                                        flexWrap: 'wrap',
-                                        gap: 0.5,
-                                    }}
-                                >
-                                    {selected.map((id) => {
-                                        const kelompok = daftarKelompok.find(
-                                            (k) =>
-                                                Number(k.id_kelompok) ===
-                                                Number(id)
-                                        );
-
-                                        return (
-                                            <Chip
-                                                key={id}
-                                                label={
-                                                    kelompok?.nama_kelompok ||
-                                                    id
-                                                }
-                                                size="small"
-                                            />
-                                        );
-                                    })}
-                                </Box>
-                            )}
-                            disabled={daftarKelompok.length === 0}
-                        >
-                            {daftarKelompok.map((k) => {
-                                const sudahDibinaUstadzLain =
-                                    k.id_ustadz !== null &&
-                                    Number(k.id_ustadz) !==
-                                        Number(dialog?.id);
-
-                                return (
-                                    <MenuItem
-                                        key={k.id_kelompok}
-                                        value={Number(k.id_kelompok)}
-                                        disabled={sudahDibinaUstadzLain}
-                                    >
-                                        <Checkbox
-                                            checked={form.kelompok.includes(
-                                                Number(k.id_kelompok)
-                                            )}
-                                        />
-
-                                        <ListItemText
-                                            primary={k.nama_kelompok}
-                                            secondary={
-                                                sudahDibinaUstadzLain
-                                                    ? `Dibina oleh ${k.nama_pembimbing || 'Ustadz lain'}`
-                                                    : 'Belum ditugaskan / dibina oleh Ustadz ini'
-                                            }
-                                        />
-                                    </MenuItem>
-                                );
-                            })}
-                        </Select>
-
-                        <Typography
-                            variant="caption"
-                            color="text.secondary"
-                            sx={{ mt: 0.75, ml: 1.75 }}
-                        >
-                            {daftarKelompok.length === 0
-                                ? 'Belum ada kelompok tahfidz. Buat akun Ustadz terlebih dahulu, kemudian tambahkan kelompok melalui menu Kelompok Tahfidz.'
-                                : 'Kamu dapat memilih lebih dari satu kelompok. Kelompok yang sudah dibina Ustadz lain tidak dapat dipilih.'}
-                        </Typography>
-                    </FormControl>
 
                     <TextField
                         select

@@ -197,13 +197,13 @@ export default function DataSpp() {
     // =====================================
 
     const opsiBulanBerlaku = useMemo(
-        () =>
-            Array.from(
-                { length: 7 },
-                (_, i) => tambahBulan(bulanSekarang, i - 1)
-            ),
-        [bulanSekarang]
-    );
+    () =>
+        Array.from(
+            { length: 12 },
+            (_, i) => tambahBulan(bulanSekarang, i)
+        ),
+    [bulanSekarang]
+);
 
     const opsiBulanFilter = useMemo(
         () =>
