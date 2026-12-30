@@ -110,7 +110,7 @@ export default function DataSpp() {
         const bulan = tambahBulan(bulanSekarang, 1);
 
         return {
-            nominal: '350000',
+            nominal: '300000',
             bulan,
             jatuhTempo: `${bulan}-20`,
         };
@@ -319,14 +319,14 @@ export default function DataSpp() {
         const baru = {};
 
         if (!atur.nominal || Number(atur.nominal) <= 0) {
-            baru.nominal = 'Nominal SPP wajib diisi.';
+            baru.nominal = 'Nominal Uang Fasilitas Asrama wajib diisi.';
         }
 
         if (!atur.jatuhTempo) {
             baru.jatuhTempo = 'Tanggal jatuh tempo wajib diisi.';
         } else if (!atur.jatuhTempo.startsWith(`${atur.bulan}-`)) {
             baru.jatuhTempo =
-                'Tanggal jatuh tempo harus sesuai dengan bulan SPP.';
+                'Tanggal jatuh tempo harus sesuai dengan bulan Uang Fasilitas Asrama.';
         }
 
         setErrors(baru);
@@ -506,7 +506,7 @@ export default function DataSpp() {
                         mb: 2,
                     }}
                 >
-                    Pengaturan SPP
+                    Pengaturan Uang Fasilitas Asrama
                 </Typography>
 
                 <Box
@@ -521,7 +521,7 @@ export default function DataSpp() {
                     }}
                 >
                     <TextField
-                        label="Nominal SPP"
+                        label="Nominal Uang Fasilitas Asrama"
                         size="small"
                         value={
                             atur.nominal
@@ -596,7 +596,7 @@ export default function DataSpp() {
                 >
                     Tagihan otomatis dibuat untuk semua santri aktif.
                     Santri yang mencapai target hafalan pada bulan tersebut
-                    dibebaskan dari tagihan SPP.
+                    dibebaskan dari tagihan Uang Fasilitas Asrama.
                 </Typography>
             </Card>
 
@@ -610,7 +610,7 @@ export default function DataSpp() {
                         mb: 1.5,
                     }}
                 >
-                    Tagihan SPP seluruh santri
+                    Tagihan Uang Fasilitas Asrama seluruh santri
                 </Typography>
 
                 <Box
@@ -713,7 +713,7 @@ export default function DataSpp() {
                                             color="text.secondary"
                                             sx={{ mt: 1 }}
                                         >
-                                            Memuat data SPP...
+                                            Memuat data Uang Fasilitas Asrama...
                                         </Typography>
                                     </TableCell>
                                 </TableRow>

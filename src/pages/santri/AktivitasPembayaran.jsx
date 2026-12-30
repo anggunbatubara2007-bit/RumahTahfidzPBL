@@ -321,11 +321,11 @@ export default function AktivitasPembayaran() {
                     fontWeight="bold"
                     color="#064E3B"
                 >
-                    SPP dan Pembayaran
+                    Uang Fasilitas Asrama dan Pembayaran
                 </Typography>
 
                 <Typography color="text.secondary">
-                    Informasi tagihan dan riwayat pembayaran SPP Santri.
+                    Informasi tagihan dan riwayat pembayaran Uang Fasilitas Asrama Santri.
                 </Typography>
             </Box>
 
@@ -341,7 +341,7 @@ export default function AktivitasPembayaran() {
                 <CardContent sx={{ p: 3 }}>
                     {!tagihan ? (
                         <Alert severity="info">
-                            Belum ada tagihan SPP yang tersedia untuk akun Anda.
+                            Belum ada tagihan Uang Fasilitas Asrama yang tersedia untuk akun Anda.
                         </Alert>
                     ) : (
                         <>
@@ -362,7 +362,7 @@ export default function AktivitasPembayaran() {
                                         color="text.secondary"
                                         variant="body2"
                                     >
-                                        Tagihan SPP
+                                        Tagihan Uang Fasilitas Asrama
                                     </Typography>
 
                                     <Typography
@@ -447,14 +447,14 @@ export default function AktivitasPembayaran() {
 
                             {pembayaranDisetujui && (
                                 <Alert severity="success">
-                                    Pembayaran SPP bulan ini sudah disetujui
+                                    Pembayaran Uang Fasilitas Asrama bulan ini sudah disetujui
                                     oleh Admin.
                                 </Alert>
                             )}
 
                             {dibebaskanBeasiswa && (
                                 <Alert severity="success">
-                                    Selamat! Tagihan SPP Anda dibebaskan karena
+                                    Selamat! Tagihan Uang Fasilitas Asrama Anda dibebaskan karena
                                     target hafalan bulanan tercapai.
                                 </Alert>
                             )}
@@ -691,7 +691,7 @@ export default function AktivitasPembayaran() {
                 maxWidth="xs"
             >
                 <DialogTitle fontWeight="bold">
-                    Informasi Pembayaran SPP
+                    Informasi Pembayaran Uang Fasilitas Asrama
                 </DialogTitle>
 
                 <DialogContent>
@@ -787,7 +787,7 @@ export default function AktivitasPembayaran() {
                         sx={{ mt: 2 }}
                     >
                         Setelah transfer, tutup popup ini lalu upload bukti
-                        pembayaran pada halaman SPP dan Pembayaran.
+                        pembayaran pada halaman Uang Fasilitas Asrama dan Pembayaran.
                     </Typography>
                 </DialogContent>
 

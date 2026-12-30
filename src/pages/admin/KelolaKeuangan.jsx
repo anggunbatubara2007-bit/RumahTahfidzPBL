@@ -29,7 +29,7 @@ const NAMA_BULAN = [
 ];
 
 const KATEGORI = {
-    Masuk: ['SPP', 'Donasi', 'Lainnya'],
+    Masuk: ['Uang Fasilitas Asrama', 'Donasi', 'Lainnya'],
     Keluar: ['Operasional', 'Gaji/honor', 'Konsumsi', 'Perlengkapan', 'Lainnya'],
 };
 

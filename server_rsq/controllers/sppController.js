@@ -8,11 +8,11 @@ const query = async (sql, params = []) => {
 
 const validasiInput = (bulan, nominal, jatuhTempo) => {
     if (!/^\d{4}-\d{2}$/.test(bulan || "")) {
-        return "Bulan SPP tidak valid.";
+        return "Bulan Uang Fasilitas Asrama tidak valid.";
     }
 
     if (!Number.isFinite(Number(nominal)) || Number(nominal) <= 0) {
-        return "Nominal SPP harus lebih dari 0.";
+        return "Nominal Uang Fasilitas Asrama harus lebih dari 0.";
     }
 
     if (!/^\d{4}-\d{2}-\d{2}$/.test(jatuhTempo || "")) {
@@ -20,7 +20,7 @@ const validasiInput = (bulan, nominal, jatuhTempo) => {
     }
 
     if (!jatuhTempo.startsWith(`${bulan}-`)) {
-        return "Tanggal jatuh tempo harus sesuai dengan bulan SPP.";
+        return "Tanggal jatuh tempo harus sesuai dengan bulan Uang Fasilitas Asrama.";
     }
 
     return null;
@@ -156,15 +156,15 @@ exports.getDataSpp = async (req, res) => {
         });
 
         res.json({
-            message: "Data SPP berhasil diambil.",
+            message: "Data Uang Fasilitas Asrama berhasil diambil.",
             pengaturan,
             tagihan: dataTagihan,
         });
     } catch (error) {
-        console.error("Gagal mengambil data SPP:", error);
+        console.error("Gagal mengambil data Uang Fasilitas Asrama:", error);
 
         res.status(500).json({
-            message: "Gagal mengambil data SPP.",
+            message: "Gagal mengambil data Uang Fasilitas Asrama.",
         });
     }
 };
@@ -343,7 +343,7 @@ exports.previewTagihan = async (req, res) => {
 
         if (!/^\d{4}-\d{2}$/.test(bulan || "")) {
             return res.status(400).json({
-                message: "Bulan SPP tidak valid.",
+                message: "Bulan Uang Fasilitas Asrama tidak valid.",
             });
         }
 
@@ -439,13 +439,13 @@ exports.simpanPengaturan = async (req, res) => {
         }
 
         res.json({
-            message: "Pengaturan SPP berhasil disimpan.",
+            message: "Pengaturan Uang Fasilitas Asrama berhasil disimpan.",
         });
     } catch (error) {
-        console.error("Gagal menyimpan pengaturan SPP:", error);
+        console.error("Gagal menyimpan pengaturan Uang Fasilitas Asrama:", error);
 
         res.status(500).json({
-            message: "Gagal menyimpan pengaturan SPP.",
+            message: "Gagal menyimpan pengaturan Uang Fasilitas Asrama.",
         });
     }
 };

@@ -498,7 +498,7 @@ export default function Verifikasi() {
                                         variant="body2"
                                         color="text.secondary"
                                     >
-                                        SPP {labelBulan(b.bulan)} ·{' '}
+                                        Uang Fasilitas Asrama {labelBulan(b.bulan)} ·{' '}
                                         {rupiah(b.jumlah)}
                                     </Typography>
 
@@ -718,7 +718,7 @@ export default function Verifikasi() {
                                     ['NIS', detail.nis || '-'],
                                     [
                                         'Tagihan',
-                                        `SPP ${labelBulan(detail.bulan)}`,
+                                        `Uang Fasilitas Asrama ${labelBulan(detail.bulan)}`,
                                     ],
                                     ['Jumlah', rupiah(detail.jumlah)],
                                     [

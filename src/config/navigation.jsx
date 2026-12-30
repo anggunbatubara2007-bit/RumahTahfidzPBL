@@ -26,7 +26,7 @@ export const NAV = {
         {
             heading: 'Keuangan',
             items: [
-                { label: 'Data SPP', title: 'Data SPP', path: '/admin/spp', icon: ReceiptLongIcon },
+                { label: 'Data Uang Fasilitas Asrama', title: 'Data Uang Fasilitas Asrama', path: '/admin/spp', icon: ReceiptLongIcon },
                 { label: 'Verifikasi pembayaran', title: 'Verifikasi Pembayaran', path: '/admin/verifikasi', icon: VerifiedIcon },
                 { label: 'Kelola keuangan', title: 'Kelola Keuangan', path: '/admin/keuangan', icon: AccountBalanceWalletIcon },
             ],
@@ -47,7 +47,7 @@ export const NAV = {
             items: [
                 { label: 'Dashboard', title: 'Dashboard Santri', path: '/santri/profil', icon: DashboardIcon },
                 { label: 'Hafalan dan Target', title: 'Hafalan dan Target', path: '/santri/hafalan', icon: MenuBookIcon },
-                { label: 'SPP dan Pembayaran', title: 'SPP dan Pembayaran', path: '/santri/spp', icon: PaymentsIcon },
+                { label: 'Uang Fasilitas Asrama dan Pembayaran', title: 'Uang Fasilitas Asrama dan Pembayaran', path: '/santri/spp', icon: PaymentsIcon },
             ],
         },
     ],

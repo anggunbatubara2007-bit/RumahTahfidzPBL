@@ -52,13 +52,13 @@ const getTransaksi = async (req, res) => {
                 p.id_pembayaran AS id,
                 COALESCE(p.tgl_bayar, t.bulan) AS tanggal,
                 CONCAT(
-                    'SPP ',
+                    'Uang Fasilitas Asrama ',
                     s.nama,
                     ' (',
                     DATE_FORMAT(t.bulan, '%M %Y'),
                     ')'
                 ) AS keterangan,
-                'SPP' AS kategori,
+                'Uang Fasilitas Asrama' AS kategori,
                 'Pemasukan' AS jenis,
                 t.jumlah,
                 p.bukti_pembayaran AS atribut,

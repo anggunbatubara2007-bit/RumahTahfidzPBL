@@ -316,7 +316,7 @@ export default function Hafalan() {
                 <Box>
                     <Typography sx={{ fontWeight: 600 }}>
                         Target: {TARGET} halaman (1 juz)/bulan.
-                        Tercapai = beasiswa otomatis, bebas SPP bulan ini.
+                        Tercapai = beasiswa otomatis, bebas Uang Fasilitas Asrama bulan ini.
                     </Typography>
 
                     <Typography

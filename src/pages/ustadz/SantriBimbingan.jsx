@@ -1,9 +1,8 @@
-
 import { useEffect, useMemo, useState } from 'react';
 import {
-    Alert, Box, Button, Card, Chip, Dialog, DialogActions,
-    DialogContent, DialogTitle, InputAdornment, LinearProgress,
-    MenuItem, Pagination, Snackbar, Tab, Table, TableBody,
+    Alert, Box, Button, Card, Checkbox, Chip, Dialog, DialogActions,
+    DialogContent, DialogTitle, FormControlLabel, InputAdornment,
+    LinearProgress, MenuItem, Pagination, Snackbar, Tab, Table, TableBody,
     TableCell, TableContainer, TableHead, TableRow, Tabs,
     TextField, Typography, CircularProgress,
 } from '@mui/material';
@@ -20,6 +19,44 @@ const PER_PAGE = 10;
 
 const JENIS = ['Hafalan', "Muraja'ah"];
 const NILAI = ['A', 'B+', 'B', 'C+', 'C', 'D'];
+
+const DAFTAR_JUZ = Array.from({ length: 30 }, (_, i) => i + 1);
+
+// Juz 1 = 21 halaman, juz 30 = 23 halaman, sisanya 20 halaman.
+const halamanJuz = (juz) => {
+    if (juz === 1) return 21;
+    if (juz === 30) return 23;
+    return 20;
+};
+
+// Contoh: [1, 2, 3, 5] menjadi "1-3, 5"
+const ringkasHalaman = (daftar) => {
+    const hasil = [];
+    let awal = daftar[0];
+
+    daftar.forEach((n, i) => {
+        if (daftar[i + 1] !== n + 1) {
+            hasil.push(awal === n ? `${n}` : `${awal}-${n}`);
+            awal = daftar[i + 1];
+        }
+    });
+
+    return hasil.join(', ');
+};
+
+// Kebalikan ringkasHalaman: "Juz 1, hal. 1-3, 5" menjadi juz 1, [1, 2, 3, 5]
+const bacaSetoran = (surat = '') => {
+    const cocok = /^Juz (\d+), hal\. ([\d\s,-]+)$/.exec(surat);
+
+    if (!cocok) return null;
+
+    const daftar = cocok[2].split(',').flatMap((bagian) => {
+        const [awal, akhir = awal] = bagian.split('-').map(Number);
+        return Array.from({ length: akhir - awal + 1 }, (_, i) => awal + i);
+    });
+
+    return { juz: Number(cocok[1]), daftar };
+};
 
 const NILAI_ANGKA = {
     A: 4,
@@ -117,8 +154,8 @@ const FORM_KOSONG = {
     id_santri: '',
     jenis: 'Hafalan',
     tanggal: hariIni,
-    surat: '',
-    halaman: '',
+    juz: '',
+    halaman: [],
     nilai: '',
     catatan: '',
 };
@@ -204,6 +241,29 @@ export default function SantriBimbingan() {
         (s) => String(s.id_santri) === String(form.id_santri)
     );
 
+    // Halaman yang sudah pernah disetor (Hafalan) oleh santri pada juz terpilih.
+    // Muraja'ah tidak dikunci karena memang mengulang.
+    const halamanTerkunci = useMemo(() => {
+        const terkunci = new Set();
+
+        if (form.jenis !== 'Hafalan') return terkunci;
+
+        setoran.forEach((s) => {
+            if (
+                s.jenis !== 'Hafalan' ||
+                String(s.id_santri) !== String(form.id_santri)
+            ) return;
+
+            const data = bacaSetoran(s.surat);
+
+            if (data?.juz === form.juz) {
+                data.daftar.forEach((n) => terkunci.add(n));
+            }
+        });
+
+        return terkunci;
+    }, [setoran, form.id_santri, form.juz, form.jenis]);
+
     const daftarBulan = useMemo(() => {
         const daftar = new Set([bulanIni]);
 
@@ -258,7 +318,6 @@ export default function SantriBimbingan() {
     );
 
     const statusBulanDipilih = statusSantri(progresBulanDipilih);
-    const setoranTerakhir = riwayatSantriBulan[0] || null;
 
     const baris = useMemo(() => {
         const q = cari.trim().toLowerCase();
@@ -331,6 +390,10 @@ export default function SantriBimbingan() {
         setForm((prev) => ({
             ...prev,
             [name]: value,
+            // Ganti santri atau jenis = ceklis dikosongkan.
+            ...(name === 'id_santri' || name === 'jenis'
+                ? { halaman: [] }
+                : {}),
         }));
 
         setErrors((prev) => ({
@@ -339,10 +402,27 @@ export default function SantriBimbingan() {
         }));
     };
 
-    const ubahHalaman = (e) => {
+    // Ganti juz = ceklis halaman dikosongkan.
+    const ubahJuz = (e) => {
         setForm((prev) => ({
             ...prev,
-            halaman: e.target.value.replace(/\D/g, ''),
+            juz: e.target.value,
+            halaman: [],
+        }));
+
+        setErrors((prev) => ({
+            ...prev,
+            juz: '',
+            halaman: '',
+        }));
+    };
+
+    const ceklisHalaman = (nomor) => {
+        setForm((prev) => ({
+            ...prev,
+            halaman: prev.halaman.includes(nomor)
+                ? prev.halaman.filter((n) => n !== nomor)
+                : [...prev.halaman, nomor].sort((a, b) => a - b),
         }));
 
         setErrors((prev) => ({
@@ -356,8 +436,7 @@ export default function SantriBimbingan() {
 
         if (tabDialog !== 0 || menyimpan) return;
 
-        const surat = form.surat.trim();
-        const jumlah = Number(form.halaman);
+        const jumlah = form.halaman.length;
         const catatan = form.catatan.trim();
         const baru = {};
 
@@ -369,11 +448,9 @@ export default function SantriBimbingan() {
             baru.tanggal = 'Tanggal tidak boleh setelah hari ini.';
         }
 
-        if (!surat) baru.surat = 'Surat dan ayat wajib diisi.';
+        if (!form.juz) baru.juz = 'Juz wajib dipilih.';
 
-        if (!jumlah || jumlah <= 0) {
-            baru.halaman = 'Jumlah halaman harus lebih dari 0.';
-        }
+        if (jumlah === 0) baru.halaman = 'Ceklis minimal 1 halaman.';
 
         if (!form.nilai) baru.nilai = 'Nilai wajib dipilih.';
 
@@ -394,7 +471,7 @@ export default function SantriBimbingan() {
                     id_santri: Number(form.id_santri),
                     jenis: form.jenis,
                     tanggal: form.tanggal,
-                    surat,
+                    surat: `Juz ${form.juz}, hal. ${ringkasHalaman(form.halaman)}`,
                     halaman: jumlah,
                     nilai: form.nilai,
                     catatan,
@@ -721,6 +798,7 @@ export default function SantriBimbingan() {
                     onChange={(_, value) => setTabDialog(value)}
                     sx={{
                         px: 2,
+                        flexShrink: 0,
                         bgcolor: palette.honeydew,
                         '& .MuiTab-root': {
                             fontWeight: 700,
@@ -735,7 +813,15 @@ export default function SantriBimbingan() {
                     <Tab label="Riwayat Hafalan" />
                 </Tabs>
 
-                <DialogContent sx={{ p: 3, display: 'grid', gap: 2 }}>
+                <DialogContent
+                    sx={{
+                        p: 3,
+                        display: 'flex',
+                        flexDirection: 'column',
+                        gap: 2,
+                        '& > *': { flexShrink: 0 },
+                    }}
+                >
                     {tabDialog === 0 ? (
                         <>
                             <TextField
@@ -807,52 +893,112 @@ export default function SantriBimbingan() {
                             </Box>
 
                             <TextField
-                                label="Surat / ayat"
-                                name="surat"
-                                value={form.surat}
-                                onChange={ubahForm}
-                                error={Boolean(errors.surat)}
-                                helperText={errors.surat || 'Contoh: An-Naba 1-20'}
+                                select
+                                label="Juz"
+                                value={form.juz}
+                                onChange={ubahJuz}
+                                error={Boolean(errors.juz)}
+                                helperText={errors.juz}
                                 fullWidth
-                            />
+                            >
+                                {DAFTAR_JUZ.map((j) => (
+                                    <MenuItem key={j} value={j}>
+                                        Juz {j}
+                                    </MenuItem>
+                                ))}
+                            </TextField>
 
                             <Box
                                 sx={{
-                                    display: 'grid',
-                                    gridTemplateColumns: '1fr 1fr',
-                                    gap: 2,
+                                    border: 1,
+                                    borderColor: errors.halaman ? 'error.main' : 'divider',
+                                    borderRadius: 1,
+                                    p: 1.5,
                                 }}
                             >
-                                <TextField
-                                    label="Jumlah halaman"
-                                    name="halaman"
-                                    value={form.halaman}
-                                    onChange={ubahHalaman}
-                                    error={Boolean(errors.halaman)}
-                                    helperText={errors.halaman}
-                                    slotProps={{
-                                        htmlInput: { inputMode: 'numeric' },
-                                    }}
-                                    fullWidth
-                                />
+                                <Typography variant="body2" sx={{ fontWeight: 600, mb: 1 }}>
+                                    Halaman disetorkan: {form.halaman.length}
+                                    {form.juz ? ` dari ${halamanJuz(form.juz)}` : ''}
+                                </Typography>
 
-                                <TextField
-                                    select
-                                    label="Nilai"
-                                    name="nilai"
-                                    value={form.nilai}
-                                    onChange={ubahForm}
-                                    error={Boolean(errors.nilai)}
-                                    helperText={errors.nilai}
-                                    fullWidth
-                                >
-                                    {NILAI.map((n) => (
-                                        <MenuItem key={n} value={n}>
-                                            {n}
-                                        </MenuItem>
-                                    ))}
-                                </TextField>
+                                {form.juz ? (
+                                    <Box
+                                        sx={{
+                                            display: 'grid',
+                                            gridTemplateColumns:
+                                                'repeat(auto-fill, minmax(64px, 1fr))',
+                                        }}
+                                    >
+                                        {Array.from(
+                                            { length: halamanJuz(form.juz) },
+                                            (_, i) => i + 1
+                                        ).map((n) => (
+                                            <FormControlLabel
+                                                key={n}
+                                                label={n}
+                                                disabled={
+                                                    !form.id_santri ||
+                                                    halamanTerkunci.has(n)
+                                                }
+                                                control={
+                                                    <Checkbox
+                                                        size="small"
+                                                        checked={
+                                                            halamanTerkunci.has(n) ||
+                                                            form.halaman.includes(n)
+                                                        }
+                                                        onChange={() => ceklisHalaman(n)}
+                                                    />
+                                                }
+                                            />
+                                        ))}
+                                    </Box>
+                                ) : (
+                                    <Typography variant="body2" color="text.secondary">
+                                        Pilih juz dulu untuk menampilkan halaman.
+                                    </Typography>
+                                )}
+
+                                {form.juz && !form.id_santri && (
+                                    <Typography variant="caption" color="text.secondary">
+                                        Pilih santri dulu untuk menceklis halaman.
+                                    </Typography>
+                                )}
+
+                                {halamanTerkunci.size > 0 && (
+                                    <Typography
+                                        variant="caption"
+                                        color="text.secondary"
+                                        sx={{ display: 'block' }}
+                                    >
+                                        {halamanTerkunci.size} halaman sudah pernah
+                                        disetor dan terkunci.
+                                    </Typography>
+                                )}
+
+                                {errors.halaman && (
+                                    <Typography variant="caption" color="error">
+                                        {errors.halaman}
+                                    </Typography>
+                                )}
                             </Box>
+
+                            <TextField
+                                select
+                                label="Nilai"
+                                name="nilai"
+                                value={form.nilai}
+                                onChange={ubahForm}
+                                error={Boolean(errors.nilai)}
+                                helperText={errors.nilai}
+                                fullWidth
+                            >
+                                {NILAI.map((n) => (
+                                    <MenuItem key={n} value={n}>
+                                        {n}
+                                    </MenuItem>
+                                ))}
+                            </TextField>
 
                             <TextField
                                 label="Catatan (wajib diisi)"
@@ -1007,8 +1153,8 @@ export default function SantriBimbingan() {
                                                     {[
                                                         'Tanggal',
                                                         'Jenis',
-                                                        'Surah/Ayat',
-                                                        'Halaman',
+                                                        'Juz / Halaman',
+                                                        'Jumlah',
                                                         'Nilai',
                                                         'Catatan',
                                                     ].map((judul) => (
@@ -1020,7 +1166,7 @@ export default function SantriBimbingan() {
                                                                 fontWeight: 600,
                                                             }}
                                                             align={
-                                                                ['Halaman', 'Nilai'].includes(judul)
+                                                                ['Jumlah', 'Nilai'].includes(judul)
                                                                     ? 'center'
                                                                     : 'left'
                                                             }

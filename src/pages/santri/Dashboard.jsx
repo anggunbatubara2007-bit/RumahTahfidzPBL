@@ -290,7 +290,7 @@ function AlertBox() {
                     sx={{ mt: 1 }}
                 >
                     Gunakan menu Hafalan dan Target untuk melihat
-                    perkembangan hafalan serta menu SPP dan Pembayaran
+                    perkembangan hafalan serta menu Uang Fasilitas Asrama dan Pembayaran
                     untuk melihat tagihan dan mengirim bukti pembayaran.
                 </Typography>
             </CardContent>

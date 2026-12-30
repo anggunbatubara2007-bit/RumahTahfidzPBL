@@ -413,7 +413,7 @@ export default function AdminDashboard() {
                             >
                                 <ListItemText
                                     primary={v.santri}
-                                    secondary={`SPP ${formatBulan(v.bulan)}`}
+                                    secondary={`Uang Fasilitas Asrama ${formatBulan(v.bulan)}`}
                                     slotProps={{
                                         primary: {
                                             fontWeight: 600,

@@ -45,7 +45,7 @@ const storage = multer.diskStorage({
     filename: (req, file, cb) => {
         const ekstensi = path.extname(file.originalname).toLowerCase();
 
-        const namaFile = `spp-${Date.now()}-${Math.round(
+        const namaFile = `ufa-${Date.now()}-${Math.round(
             Math.random() * 1e9
         )}${ekstensi}`;
 
